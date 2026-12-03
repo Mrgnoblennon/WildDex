@@ -4,10 +4,10 @@ class Player:
         self.xp = 0
         self.level = 1
 
-        # store unique animal IDs
+        # store unique animal ids
         self.discovered_species = set()
 
-    # give player XP and check for level up
+    # give player xp and check for level up
     def gain_xp(self, amount):
         self.xp += amount
 
@@ -15,7 +15,7 @@ class Player:
             self.xp -= 100
             self.level += 1
 
-    # award XP for spotting an animal
+    # award xp for spotting an animal
     def discover_animal(self, animal):
         if animal.id not in self.discovered_species:
             self.discovered_species.add(animal.id)
