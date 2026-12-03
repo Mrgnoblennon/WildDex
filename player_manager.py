@@ -1,9 +1,7 @@
 
-# library imports
 import json
 from pathlib import Path
 
-# import my local class
 from player import Player
 
 
