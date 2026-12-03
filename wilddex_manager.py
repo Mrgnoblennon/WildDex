@@ -1,11 +1,9 @@
 
-# library imports
 import json
 from pathlib import Path
 import math
 from datetime import date
 
-# import my local classes
 from animal import Animal
 from sighting import Sighting
 
@@ -15,7 +13,7 @@ class WildDexManager:
         # store the user's wildlife sightings
         self.sightings = []
 
-        # JSON file in the WildDex project folder
+        # json file in the wilddex project folder
         self.file_path = Path(__file__).resolve().parent / "sightings.json"
 
         # load previously saved sightings
@@ -23,7 +21,7 @@ class WildDexManager:
 
 
     def validate_sighting(self, sighting):
-        # check that the object is a Sighting
+        # check that the object is a sighting
         if not isinstance(sighting, Sighting):
             return False
 
@@ -75,7 +73,7 @@ class WildDexManager:
             print("Invalid sighting information.")
             return False
 
-        # check for duplicate sighting IDs
+        # check for duplicate sighting ids
         for existing in self.sightings:
             if existing.sighting_id == sighting.sighting_id:
                 print("A sighting with this ID already exists.")
@@ -109,7 +107,7 @@ class WildDexManager:
     
 
     def edit_sighting(self, sighting_id, updates):
-        # find the sighting using its ID
+        # find the sighting using its id
         for sighting in self.sightings:
             if sighting.sighting_id == sighting_id:
 
@@ -129,9 +127,10 @@ class WildDexManager:
                     print("Invalid updates.")
                     return False
 
-                if any(field not in original for field in updates):
-                    print("Invalid update field.")
-                    return False
+                for field in updates:
+                    if field not in original:
+                        print("Invalid update field.")
+                        return False
 
                 # apply requested changes
                 for field, value in updates.items():
@@ -168,7 +167,7 @@ class WildDexManager:
 
     
     def delete_sighting(self, sighting_id):
-        # find the sighting using its ID
+        # find the sighting using its id
         for sighting in self.sightings:
             if sighting.sighting_id == sighting_id:
 
@@ -190,7 +189,7 @@ class WildDexManager:
 
 
     def save_sightings(self):
-        # convert Sighting objects into dictionaries
+        # convert sighting objects into dictionaries
         data = []
 
         for sighting in self.sightings:
@@ -223,7 +222,7 @@ class WildDexManager:
             return False
 
     def load_sightings(self):
-        # check whether the JSON file exists
+        # check whether the json file exists
         if not self.file_path.exists():
             print("No saved sightings file found.")
             return
@@ -238,7 +237,7 @@ class WildDexManager:
             loaded_sightings = []
 
             for item in data:
-                # recreate the Animal object
+                # recreate the animal object
                 animal = Animal(
                     item["animal_id"],
                     item["animal_name"],
@@ -246,7 +245,7 @@ class WildDexManager:
                     item["rank"]
                 )
 
-                # recreate the Sighting object
+                # recreate the sighting object
                 sighting = Sighting(
                     item["id"],
                     animal,
