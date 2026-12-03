@@ -1,4 +1,4 @@
-# Retrieve educational species information from Wikipedia
+# retrieve educational species information from wikipedia
 
 import requests
 import textwrap
@@ -8,8 +8,7 @@ from html import unescape
 
 
 def get_species_info(scientific_name):
-    """Fetch a Wikipedia article using a scientific name."""
-
+    # fetch a wikipedia article using a scientific name.
     if not scientific_name:
         return None
 
@@ -42,7 +41,7 @@ def get_species_info(scientific_name):
         response.raise_for_status()
         data = response.json()
 
-        # Avoid displaying disambiguation pages
+        # avoid displaying disambiguation pages
         if data.get("type") != "standard":
             return None
 
@@ -69,8 +68,7 @@ def get_species_info(scientific_name):
 
 
 def display_species_info(animal):
-    """Display educational information about a species."""
-
+    # display educational information about a species.
     print("\n" + "=" * 48)
     print("  MORE ABOUT THIS SPECIES")
     print("=" * 48)
@@ -78,7 +76,7 @@ def display_species_info(animal):
     print(f"\nSpecies: {animal.name}")
     print(f"Scientific name: {animal.scientific_name}")
 
-    # Genus-level taxa and higher ranks are not
+    # genus-level taxa and higher ranks are not
     # necessarily individual species.
     if animal.rank != "species":
         print(
@@ -148,8 +146,7 @@ def display_species_info(animal):
 
 
 class SectionTextParser(HTMLParser):
-    """Convert a Wikipedia section into readable text."""
-
+    # convert a wikipedia section into readable text.
     def __init__(self):
         super().__init__()
         self.parts = []
@@ -176,8 +173,7 @@ class SectionTextParser(HTMLParser):
 
 
 def get_ecological_info(scientific_name):
-    """Find relevant habitat and ecology article sections."""
-
+    # find relevant habitat and ecology article sections.
     result = {
         "habitat": None,
         "ecology": None,
@@ -237,7 +233,12 @@ def get_ecological_info(scientific_name):
                 if result[category] is not None:
                     continue
 
-                if not any(term in heading for term in terms):
+                matching_section = False
+                for term in terms:
+                    if term in heading:
+                        matching_section = True
+                        break
+                if not matching_section:
                     continue
 
                 detail = requests.get(
