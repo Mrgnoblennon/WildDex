@@ -1,8 +1,6 @@
 
-# library imports
 import unittest
 
-# import my local classes
 from animal import Animal
 from player import Player
 
@@ -244,7 +242,7 @@ class TestWildDexManager(unittest.TestCase):
 class TestINaturalistAPI(unittest.TestCase):
 
     def setUp(self):
-        # sample API response for testing
+        # sample api response for testing
         self.sample_data = {
             "results": [
                 {
@@ -273,7 +271,7 @@ class TestINaturalistAPI(unittest.TestCase):
 
     @patch("inaturalistAPI.requests.get")
     def test_fetch_observations(self, mock_get):
-        # simulate a successful API response
+        # simulate a successful api response
         mock_response = Mock()
         mock_response.json.return_value = self.sample_data
         mock_get.return_value = mock_response
