@@ -1,4 +1,4 @@
-# Retrieve conservation listings for iNaturalist taxa
+# retrieve conservation listings for inaturalist taxa
 
 import requests
 
@@ -40,7 +40,7 @@ def get_conservation_status(taxon_id):
             authority = entry.get("authority") or "Unspecified"
             place = entry.get("place")
 
-            # Only interpret recognised IUCN category codes.
+            # only interpret recognised iucn category codes.
             if code not in STATUS_NAMES:
                 continue
 
