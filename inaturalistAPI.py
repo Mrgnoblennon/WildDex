@@ -1,10 +1,8 @@
 
-# library imports
 import requests
 import folium
 from pathlib import Path
 
-# import my local classes
 from animal import Animal
 from observation import Observation
 
@@ -154,7 +152,7 @@ def generate_map(observations):
             popup=folium.Popup(popup, max_width=250)
         ).add_to(wildlife_map)
 
-    # save map as HTML
+    # save map as html
     output_folder = Path(__file__).resolve().parent / "generated"
     output_folder.mkdir(exist_ok=True)
 
@@ -164,7 +162,7 @@ def generate_map(observations):
 
 
 def main():
-    # retrieve observations from iNaturalist
+    # retrieve observations from inaturalist
     observations = fetch_observations()
 
     # check if observations were retrieved
