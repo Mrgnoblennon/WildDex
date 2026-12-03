@@ -1,5 +1,4 @@
-"""WildDex command-line interface with keyboard-driven menus."""
-
+# wilddex command-line interface with keyboard-driven menus.
 import os
 import sys
 from datetime import date as date_type
@@ -17,7 +16,7 @@ from conservation import get_conservation_status
 from species_info import display_species_info
 
 
-# Nature-inspired palette. Respect NO_COLOR and non-interactive terminals.
+# nature-inspired palette. respect no_color and non-interactive terminals.
 USE_COLOR = sys.stdout.isatty() and "NO_COLOR" not in os.environ
 
 SAGE = "\033[38;2;164;214;176m"
@@ -74,7 +73,7 @@ def note(message):
 
 
 def select_menu(title, options):
-    """Spaced arrow-key menu with a reliable explicit Back option."""
+    # spaced arrow-key menu with a reliable explicit back option.
     back_value = "__wilddex_back__"
     choices = []
     for index, (label, value) in enumerate(options):
@@ -93,7 +92,7 @@ def select_menu(title, options):
 
 
 def choose_location():
-    """Choose an Australian state, then a wildlife location."""
+    # choose an australian state, then a wildlife location.
     while True:
         clear_screen()
         heading("CHOOSE A STATE OR TERRITORY")
@@ -173,7 +172,7 @@ def browse_observations(observations):
 
 
 def wildlife_field_guide(observations):
-    """Browse unique taxa with searchable, sortable, filterable results."""
+    # browse unique taxa with searchable, sortable, filterable results.
     if not observations:
         clear_screen()
         heading("WILDLIFE FIELD GUIDE")
@@ -183,7 +182,10 @@ def wildlife_field_guide(observations):
 
     species = {}
     for observation in observations:
-        species.setdefault(observation.animal.id, []).append(observation)
+        animal_id = observation.animal.id
+        if animal_id not in species:
+            species[animal_id] = []
+        species[animal_id].append(observation)
 
     search_term = ""
     group_filter = "All groups"
@@ -278,7 +280,7 @@ def wildlife_field_guide(observations):
 
 
 def view_field_guide_species(observations):
-    """Display species details, conservation listings and further reading."""
+    # display species details, conservation listings and further reading.
     animal = observations[0].animal
     while True:
         clear_screen()
@@ -358,7 +360,10 @@ def view_field_guide_species(observations):
 def view_species_profile(animal_id, sightings):
     clear_screen()
     heading("SPECIES PROFILE")
-    species_sightings = [s for s in sightings if s.animal.id == animal_id]
+    species_sightings = []
+    for sighting in sightings:
+        if sighting.animal.id == animal_id:
+            species_sightings.append(sighting)
     if not species_sightings:
         print("No saved sightings found for this species.")
         pause()
@@ -458,7 +463,11 @@ def view_sightings(manager):
         selected_id = select_menu("Select a sighting to view details", options)
         if selected_id is None:
             return
-        sighting = next((s for s in manager.sightings if s.sighting_id == selected_id), None)
+        sighting = None
+        for saved_sighting in manager.sightings:
+            if saved_sighting.sighting_id == selected_id:
+                sighting = saved_sighting
+                break
         if sighting is not None:
             clear_screen()
             heading("MY SIGHTING DETAILS")
@@ -480,7 +489,11 @@ def add_sighting(manager, player_manager):
     heading("ADD WILDLIFE SIGHTING")
     print("\nEnter the details of an animal you personally observed.")
     try:
-        sighting_id = max((s.sighting_id for s in manager.sightings), default=0) + 1
+        # choose an id greater than all existing sighting ids
+        sighting_id = 1
+        for sighting in manager.sightings:
+            if sighting.sighting_id >= sighting_id:
+                sighting_id = sighting.sighting_id + 1
         animal_id = int(input("Animal ID: "))
         animal_name = input("Animal name: ").strip()
         scientific_name = input("Scientific name: ").strip()
@@ -529,7 +542,11 @@ def edit_sighting(manager):
     sighting_id = choose_saved_sighting(manager, "Which sighting would you like to edit?")
     if sighting_id is None:
         return
-    selected = next((s for s in manager.sightings if s.sighting_id == sighting_id), None)
+    selected = None
+    for saved_sighting in manager.sightings:
+        if saved_sighting.sighting_id == sighting_id:
+            selected = saved_sighting
+            break
     if selected is None:
         print("Sighting not found.")
         pause()
@@ -573,7 +590,11 @@ def delete_sighting(manager):
     sighting_id = choose_saved_sighting(manager, "Which sighting would you like to delete?")
     if sighting_id is None:
         return
-    selected = next((s for s in manager.sightings if s.sighting_id == sighting_id), None)
+    selected = None
+    for saved_sighting in manager.sightings:
+        if saved_sighting.sighting_id == sighting_id:
+            selected = saved_sighting
+            break
     if selected is None:
         print("Sighting not found.")
         pause()
@@ -600,7 +621,7 @@ def view_player_profile(player, manager):
 
 
 def explore_menu(observations):
-    """Return updated observations; preserve old data on cancellation/failure."""
+    # return updated observations; preserve old data on cancellation/failure.
     while True:
         clear_screen()
         heading("EXPLORE WILDLIFE")
