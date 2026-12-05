@@ -11,7 +11,7 @@ from sighting import Sighting
 from wilddex_manager import WildDexManager
 from player_manager import PlayerManager
 from locations import LOCATIONS
-from inaturalistAPI import fetch_observations, search_species
+from inaturalistAPI import fetch_observations, search_species, find_animals
 from conservation import get_conservation_status
 from species_info import display_species_info
 
@@ -201,7 +201,7 @@ def browse_observations(observations):
             view_observation_details(choice)
 
 
-def wildlife_field_guide(observations):
+def wildlife_field_guide(observations, manager, player_manager):
     # allow the user to browse species and search, filter or sort them
     if not observations:
         clear_screen()
@@ -329,10 +329,10 @@ def wildlife_field_guide(observations):
             search_term, group_filter, sort_mode, page = "", "All groups", "A-Z", 0
         else:
             # pass in all observations that belong to the selected animal id
-            view_field_guide_species(species[selected])
+            view_field_guide_species(species[selected], manager, player_manager)
 
 
-def view_field_guide_species(observations):
+def view_field_guide_species(observations, manager, player_manager):
     # show species details, conservation status and further information
     animal = observations[0].animal
     while True:
@@ -403,12 +403,15 @@ def view_field_guide_species(observations):
         selected = select_menu("Species options", [
             ("Browse observations for this species", "observations"),
             ("More About This Species", "information"),
+            ("Record a Personal Sighting", "record"),
             ("Back to Field Guide", None),
         ])
         if selected is None:
             return
         if selected == "observations":
             browse_observations(observations)
+        elif selected == "record":
+            add_sighting(manager, player_manager, animal)
         elif selected == "information":
             clear_screen()
             display_species_info(animal)
@@ -496,25 +499,25 @@ def view_wildlife_statistics(player, sightings):
         date_counts[sighting.date] = date_counts.get(sighting.date, 0) + 1
     section("Player")
     detail("Player", player.username)
-    print(f"Level: {player.level} | XP: {player.xp}/100")
+    note(f"Level: {player.level} | XP: {player.xp}/100")
     section("Collection totals")
-    print(f"Total saved sightings: {len(sightings)}")
-    print(f"Unique species recorded: {len(species_counts)}")
-    print(f"Lifetime species discovered: {len(player.discovered_species)}")
+    note(f"Total saved sightings: {len(sightings)}")
+    note(f"Unique species recorded: {len(species_counts)}")
+    note(f"Lifetime species discovered: {len(player.discovered_species)}")
     if sightings:
         # sort the species from most sightings to least sightings
         ranked = sorted(species_counts.values(), key=lambda item: item["count"], reverse=True)
         section("Top 5 most recorded species")
         for number, species in enumerate(ranked[:5], start=1):
-            print(f"{number}. {species['name']} - {species['count']} sightings")
+            note(f"{number}. {species['name']} - {species['count']} sightings")
         # find the date with the highest number of sightings
         busiest_date = max(date_counts, key=date_counts.get)
         section("Exploration activity")
-        print(f"Most recorded animal: {ranked[0]['name']}")
-        print(f"Busiest sighting date: {busiest_date}")
-        print(f"Sightings on that date: {date_counts[busiest_date]}")
+        note(f"Most recorded animal: {ranked[0]['name']}")
+        note(f"Busiest sighting date: {busiest_date}")
+        note(f"Sightings on that date: {date_counts[busiest_date]}")
     else:
-        print("\nNo sightings available for statistics.")
+        note("No sightings available for statistics.")
     pause()
 
 
@@ -559,33 +562,27 @@ def view_sightings(manager):
             pause()
 
 
-def add_sighting(manager, player_manager, observations):
+def add_sighting(manager, player_manager, animal=None):
     clear_screen()
     heading("ADD WILDLIFE SIGHTING")
-    if not observations:
-        note("Retrieve wildlife observations in Explore Wildlife first.")
-        pause()
-        return
-
-    # search the loaded animals without asking the user for scientific names or ids
-    search = input("Animal name: ").strip().lower()
-    if not search:
-        return
-    options = []
-    seen = set()
-    for observation in observations:
-        animal = observation.animal
-        if search in animal.name.lower() and animal.id not in seen:
-            options.append((animal.name, animal))
-            seen.add(animal.id)
-    if not options:
-        note("No matching animals in the current results.")
-        pause()
-        return
-    options.append(("Back", None))
-    animal = select_menu("Choose the animal you personally spotted", options)
+    # skip the search if the player already selected an animal in the field guide
     if animal is None:
-        return
+        search = input("Animal name: ").strip()
+        if not search:
+            return
+        animals = find_animals(search)
+        if not animals:
+            note("No matching animals found.")
+            pause()
+            return
+        options = []
+        for result in animals:
+            options.append((f"{result.name} ({result.scientific_name})", result))
+        options.append(("Back", None))
+        animal = select_menu("Choose the animal you personally spotted", options)
+        if animal is None:
+            return
+    detail("Animal", animal.name)
 
     # use the player's own location rather than copying another person's coordinates
     location = input("Where did you see it? ").strip()
@@ -804,7 +801,7 @@ def change_username(player_manager):
         pause()
 
 
-def explore_menu(observations):
+def explore_menu(observations, manager, player_manager):
     # keep the old observations if the user cancels or the api request fails
     while True:
         clear_screen()
@@ -838,7 +835,7 @@ def explore_menu(observations):
                 print("\nNo observations retrieved. Previous results kept.")
             pause()
         elif choice == "guide":
-            wildlife_field_guide(observations)
+            wildlife_field_guide(observations, manager, player_manager)
         elif choice == "browse":
             browse_observations(observations)
         # search the observations already loaded instead of calling the api again
@@ -874,7 +871,7 @@ def explore_menu(observations):
 
 
 # call the relevant collection function until the user goes back
-def collection_menu(manager, player_manager, observations):
+def collection_menu(manager, player_manager):
     while True:
         clear_screen()
         heading("MY COLLECTION")
@@ -891,7 +888,7 @@ def collection_menu(manager, player_manager, observations):
         if choice == "view":
             view_sightings(manager)
         elif choice == "add":
-            add_sighting(manager, player_manager, observations)
+            add_sighting(manager, player_manager)
         elif choice == "edit":
             edit_sighting(manager)
         elif choice == "delete":
@@ -947,9 +944,9 @@ def main():
         ])
         if choice == "explore":
             # keep the updated observations when returning from the explore menu
-            observations = explore_menu(observations)
+            observations = explore_menu(observations, manager, player_manager)
         elif choice == "collection":
-            collection_menu(manager, player_manager, observations)
+            collection_menu(manager, player_manager)
         elif choice == "progress":
             progress_menu(manager, player_manager)
         elif choice in ("exit", None):
