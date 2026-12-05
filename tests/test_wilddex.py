@@ -56,6 +56,13 @@ class TestPlayer(unittest.TestCase):
         self.assertEqual(player.level, 1)
         self.assertEqual(player.discovered_species, set())
 
+    # check that ranks change when the player reaches a milestone
+    def test_player_rank(self):
+        player = Player("Explorer")
+        self.assertEqual(player.get_rank(), "Beginner Explorer")
+        player.gain_xp(400)
+        self.assertEqual(player.get_rank(), "Experienced Naturalist")
+
     def test_gain_xp(self):
         player = Player("Explorer")
 
@@ -178,6 +185,22 @@ class TestWildDexManager(unittest.TestCase):
         self.assertFalse(result)
         self.assertEqual(len(self.manager.sightings), 0)
 
+
+    # check that a named location can be saved without coordinates
+    def test_sighting_without_coordinates(self):
+        self.sighting.latitude = None
+        self.sighting.longitude = None
+        self.sighting.location = "Yanchep National Park"
+        self.assertTrue(self.manager.add_sighting(self.sighting))
+        self.manager.load_sightings()
+        self.assertEqual(self.manager.sightings[0].location, "Yanchep National Park")
+        self.assertIsNone(self.manager.sightings[0].latitude)
+
+    # reject sightings that have neither coordinates nor a named location
+    def test_missing_location(self):
+        self.sighting.latitude = None
+        self.sighting.longitude = None
+        self.assertFalse(self.manager.add_sighting(self.sighting))
 
     def test_invalid_latitude(self):
         self.sighting.latitude = 200
