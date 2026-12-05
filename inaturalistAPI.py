@@ -113,6 +113,39 @@ def fetch_observations(latitude=-31.9965, longitude=115.5404, radius=7):
     return observations
 
 
+# search the species database directly without needing a location
+def find_animals(search_name):
+    animals = []
+    search_params = {
+        "q": search_name,
+        "taxon_id": 1,
+        "rank": "species",
+        "is_active": True,
+        "per_page": 20
+    }
+    groups = {
+        "Aves": "Birds", "Mammalia": "Mammals",
+        "Reptilia": "Reptiles", "Amphibia": "Amphibians",
+        "Insecta": "Insects", "Arachnida": "Arachnids",
+        "Actinopterygii": "Fish", "Mollusca": "Molluscs"
+    }
+    try:
+        response = requests.get("https://api.inaturalist.org/v1/taxa",
+                                params=search_params, timeout=10)
+        response.raise_for_status()
+        # turn each matching species into an animal object
+        for result in response.json()["results"]:
+            animal = Animal(result["id"],
+                            result.get("preferred_common_name") or result["name"],
+                            result["name"], result["rank"])
+            animal.group = groups.get(result.get("iconic_taxon_name"), "Other")
+            animals.append(animal)
+    except (requests.exceptions.RequestException, ValueError, KeyError, TypeError) as error:
+        print(f"Unable to search for animals: {error}")
+        return []
+    return animals
+
+
 def search_species(observations, search_name):
     # convert search to lowercase and remove spaces
     search_name = search_name.strip().lower()
