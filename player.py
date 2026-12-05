@@ -28,6 +28,18 @@ class Player:
             self.gain_xp(10)
             print(f"Another {animal.name} spotted (+10 XP)")
 
+    # give the player a title based on their current level
+    def get_rank(self):
+        if self.level >= 20:
+            return "Master Explorer"
+        elif self.level >= 15:
+            return "Expert Naturalist"
+        elif self.level >= 10:
+            return "Wildlife Specialist"
+        elif self.level >= 5:
+            return "Experienced Naturalist"
+        return "Beginner Explorer"
+
     # display player information
     def get_info(self):
         return f"{self.username} | Level: {self.level} | XP: {self.xp}/100"
