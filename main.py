@@ -11,7 +11,7 @@ from sighting import Sighting
 from wilddex_manager import WildDexManager
 from player_manager import PlayerManager
 from locations import LOCATIONS
-from inaturalistAPI import fetch_observations, search_species, generate_map
+from inaturalistAPI import fetch_observations, search_species
 from conservation import get_conservation_status
 from species_info import display_species_info
 
@@ -80,6 +80,13 @@ def detail(label, value):
 # print a message with some indentation
 def note(message):
     print(f"  {message}")
+
+
+# reuse the same progress bar for xp and discovery goals
+def progress_bar(current, maximum):
+    filled = min(20, int(current / maximum * 20))
+    bar = colored("█" * filled, SAGE) + colored("░" * (20 - filled), BLUE)
+    note(f"{bar} {current}/{maximum}")
 
 
 def select_menu(title, options):
@@ -433,8 +440,9 @@ def view_species_profile(animal_id, sightings):
     for number, sighting in enumerate(species_sightings, start=1):
         print(f"\nSighting {number}")
         print(f"Date: {sighting.date}")
-        print(f"Latitude: {sighting.latitude}")
-        print(f"Longitude: {sighting.longitude}")
+        detail("Location", sighting.location or "Not recorded")
+        if sighting.latitude is not None:
+            detail("Coordinates", f"{sighting.latitude}, {sighting.longitude}")
         print(f"Notes: {sighting.notes or 'None'}")
         print("-" * 48)
     pause()
@@ -542,61 +550,89 @@ def view_sightings(manager):
             print(f"Scientific name: {sighting.animal.scientific_name}")
             section("Sighting details")
             detail("Date", sighting.date)
-            print(f"Coordinates: {sighting.latitude}, {sighting.longitude}")
+            detail("Location", sighting.location or "Not recorded")
+            if sighting.latitude is not None:
+                detail("Coordinates", f"{sighting.latitude}, {sighting.longitude}")
             section("Additional information")
             detail("Image", sighting.image or "None")
             print(f"Notes: {sighting.notes or 'None'}")
             pause()
 
 
-def add_sighting(manager, player_manager):
+def add_sighting(manager, player_manager, observations):
     clear_screen()
     heading("ADD WILDLIFE SIGHTING")
-    print("\nEnter the details of an animal you personally observed.")
-    try:
-        # use an id higher than any existing sighting id to avoid duplicates
-        sighting_id = 1
-        for sighting in manager.sightings:
-            if sighting.sighting_id >= sighting_id:
-                sighting_id = sighting.sighting_id + 1
-        # get the users input and convert numeric values to the correct types
-        animal_id = int(input("Animal ID: "))
-        animal_name = input("Animal name: ").strip()
-        scientific_name = input("Scientific name: ").strip()
-        image = input("Image filename or URL (optional): ").strip()
-        sighting_date = input("Date (YYYY-MM-DD): ").strip()
-        latitude = float(input("Latitude: "))
-        longitude = float(input("Longitude: "))
-        notes = input("Notes (optional): ").strip()
-        # check required fields and make sure the coordinates are valid
-        if not animal_name or not scientific_name or not sighting_date:
-            print("\nAnimal name, scientific name and date are required.")
-        elif not -90 <= latitude <= 90 or not -180 <= longitude <= 180:
-            print("\nLatitude must be -90 to 90; longitude must be -180 to 180.")
-        else:
-            # check the date before creating and saving the sighting
-            date_type.fromisoformat(sighting_date)
-            animal = Animal(animal_id, animal_name, scientific_name, "species")
-            sighting = Sighting(sighting_id, animal, image, sighting_date, latitude, longitude, notes)
-            # only give the player xp if the sighting was saved successfully
-            if manager.add_sighting(sighting):
-                player = player_manager.player
-                # keep a copy of the players progress in case saving fails
-                previous_xp, previous_level = player.xp, player.level
-                previous_discoveries = player.discovered_species.copy()
-                # award xp and register the discovery if its new
-                player.discover_animal(animal)
-                if player_manager.save_player():
-                    print("Player progress saved!")
-                else:
-                    # restore the old progress if the player data couldnt be saved
-                    player.xp, player.level = previous_xp, previous_level
-                    player.discovered_species = previous_discoveries
-                    print("Warning: Player progress could not be saved.")
-    except ValueError:
-        print("\nInvalid input. Check your numbers and date format.")
-    pause()
+    if not observations:
+        note("Retrieve wildlife observations in Explore Wildlife first.")
+        pause()
+        return
 
+    # search the loaded animals without asking the user for scientific names or ids
+    search = input("Animal name: ").strip().lower()
+    if not search:
+        return
+    options = []
+    seen = set()
+    for observation in observations:
+        animal = observation.animal
+        if search in animal.name.lower() and animal.id not in seen:
+            options.append((animal.name, animal))
+            seen.add(animal.id)
+    if not options:
+        note("No matching animals in the current results.")
+        pause()
+        return
+    options.append(("Back", None))
+    animal = select_menu("Choose the animal you personally spotted", options)
+    if animal is None:
+        return
+
+    # use the player's own location rather than copying another person's coordinates
+    location = input("Where did you see it? ").strip()
+    if not location:
+        note("Please enter a location.")
+        pause()
+        return
+    sighting_date = input("Date (YYYY-MM-DD, blank for today): ").strip()
+    if not sighting_date:
+        sighting_date = date_type.today().isoformat()
+    notes = input("Notes (optional): ").strip()
+    try:
+        date_type.fromisoformat(sighting_date)
+    except ValueError:
+        note("Invalid date.")
+        pause()
+        return
+    if not questionary.confirm("Save this sighting?", default=True).ask():
+        return
+
+    # find an unused sighting id and leave unknown coordinates empty
+    sighting_id = 1
+    for saved in manager.sightings:
+        if saved.sighting_id >= sighting_id:
+            sighting_id = saved.sighting_id + 1
+    sighting = Sighting(sighting_id, animal, "", sighting_date, None, None, notes, location)
+    if manager.add_sighting(sighting):
+        player = player_manager.player
+        previous_xp = player.xp
+        previous_level = player.level
+        previous_rank = player.get_rank()
+        previous_discoveries = player.discovered_species.copy()
+        player.discover_animal(animal)
+        # only celebrate the new progress once it has been saved
+        if player_manager.save_player():
+            if player.level > previous_level:
+                heading("LEVEL UP!")
+                note(f"Level {previous_level} -> {player.level}")
+                if player.get_rank() != previous_rank:
+                    note(f"New rank unlocked: {player.get_rank()}")
+            progress_bar(player.xp, 100)
+        else:
+            player.xp = previous_xp
+            player.level = previous_level
+            player.discovered_species = previous_discoveries
+            note("Sighting saved but player progress could not be saved.")
+    pause()
 
 # reuse this menu when selecting a sighting to edit or delete
 def choose_saved_sighting(manager, title):
@@ -630,14 +666,11 @@ def edit_sighting(manager):
     # keep the current values for the prompts and store changes separately
     updates = {}
     fields = {
-        "animal_name": selected.animal.name,
-        "scientific_name": selected.animal.scientific_name,
-        "image": selected.image,
+        "location": selected.location,
         "date": selected.date,
-        "latitude": selected.latitude,
-        "longitude": selected.longitude,
         "notes": selected.notes,
     }
+
     try:
         # leave the existing value alone if the user enters nothing
         for field, current in fields.items():
@@ -696,11 +729,79 @@ def view_player_profile(player, manager):
     section("Player")
     detail("Username", player.username)
     print(f"Level: {player.level}")
-    print(f"XP: {player.xp}/100")
+    detail("Rank", player.get_rank())
+    progress_bar(player.xp, 100)
     section("Discovery statistics")
     print(f"Species Discovered: {len(player.discovered_species)}")
     print(f"Total Saved Sightings: {len(manager.sightings)}")
     pause()
+
+
+# calculate challenges from existing player and sighting data without another save file
+def view_achievements(player, sightings):
+    clear_screen()
+    heading("MY ACHIEVEMENTS")
+    dates = set()
+    birds = set()
+    reptiles = set()
+    for sighting in sightings:
+        dates.add(sighting.date)
+        group = getattr(sighting.animal, "group", "Unknown")
+        if group == "Birds":
+            birds.add(sighting.animal.id)
+        elif group == "Reptiles":
+            reptiles.add(sighting.animal.id)
+    goals = [
+        ("First Steps - record a sighting", len(sightings), 1),
+        ("Species Collector - discover 10 species", len(player.discovered_species), 10),
+        ("Dedicated Explorer - record 50 sightings", len(sightings), 50),
+        ("Biodiversity Champion - discover 25 species", len(player.discovered_species), 25),
+        ("Bird Watcher - discover 5 birds", len(birds), 5),
+        ("First Reptile - discover a reptile", len(reptiles), 1),
+        ("Regular Explorer - record sightings on 3 days", len(dates), 3),
+        ("Wildlife Specialist - reach level 10", player.level, 10),
+    ]
+    for name, current, target in goals:
+        section(name)
+        progress_bar(current, target)
+        if current >= target:
+            note(colored("ACHIEVEMENT UNLOCKED", SAGE))
+    pause()
+
+
+# count unique saved animals by group rather than counting repeat sightings
+def view_collection_groups(sightings):
+    clear_screen()
+    heading("COLLECTION BY ANIMAL GROUP")
+    groups = {}
+    seen = set()
+    for sighting in sightings:
+        animal = sighting.animal
+        if animal.id not in seen:
+            seen.add(animal.id)
+            group = getattr(animal, "group", "Unknown")
+            groups[group] = groups.get(group, 0) + 1
+    if not seen:
+        note("No saved species yet.")
+    for group, count in groups.items():
+        detail(group, count)
+        progress_bar(count, len(seen))
+    pause()
+
+
+# allow the player to change their name without resetting progress
+def change_username(player_manager):
+    player = player_manager.player
+    name = input("New username (blank to cancel): ").strip()
+    if name:
+        old_name = player.username
+        player.username = name
+        if not player_manager.save_player():
+            player.username = old_name
+            note("Unable to save username.")
+        else:
+            note("Username updated.")
+        pause()
 
 
 def explore_menu(observations):
@@ -714,7 +815,6 @@ def explore_menu(observations):
             ("Wildlife Field Guide", "guide"),
             ("Browse Observations", "browse"),
             ("Search for an Animal", "search"),
-            ("Generate Wildlife Map", "map"),
             ("Back to Main Menu", None),
         ])
         if choice is None:
@@ -771,20 +871,10 @@ def explore_menu(observations):
                     if count > 10:
                         print(f"\nShowing 10 of {count} matching observations.")
             pause()
-        # create an html map using the observations already loaded
-        elif choice == "map":
-            clear_screen()
-            heading("GENERATE WILDLIFE MAP")
-            if not observations:
-                print("Retrieve observations first.")
-            else:
-                generate_map(observations)
-                print("Open generated/wilddex_map.html in your browser.")
-            pause()
 
 
 # call the relevant collection function until the user goes back
-def collection_menu(manager, player_manager):
+def collection_menu(manager, player_manager, observations):
     while True:
         clear_screen()
         heading("MY COLLECTION")
@@ -801,7 +891,7 @@ def collection_menu(manager, player_manager):
         if choice == "view":
             view_sightings(manager)
         elif choice == "add":
-            add_sighting(manager, player_manager)
+            add_sighting(manager, player_manager, observations)
         elif choice == "edit":
             edit_sighting(manager)
         elif choice == "delete":
@@ -815,6 +905,9 @@ def progress_menu(manager, player_manager):
         heading("MY PROGRESS")
         choice = select_menu("Progress", [
             ("View Player Profile", "profile"),
+            ("My Achievements", "achievements"),
+            ("Collection by Animal Group", "groups"),
+            ("Change Username", "username"),
             ("View Discovered Species", "discoveries"),
             ("Wildlife Statistics", "statistics"),
             ("Back to Main Menu", None),
@@ -823,6 +916,12 @@ def progress_menu(manager, player_manager):
             return
         if choice == "profile":
             view_player_profile(player_manager.player, manager)
+        elif choice == "achievements":
+            view_achievements(player_manager.player, manager.sightings)
+        elif choice == "groups":
+            view_collection_groups(manager.sightings)
+        elif choice == "username":
+            change_username(player_manager)
         elif choice == "discoveries":
             view_discoveries(player_manager.player, manager.sightings)
         elif choice == "statistics":
@@ -850,7 +949,7 @@ def main():
             # keep the updated observations when returning from the explore menu
             observations = explore_menu(observations)
         elif choice == "collection":
-            collection_menu(manager, player_manager)
+            collection_menu(manager, player_manager, observations)
         elif choice == "progress":
             progress_menu(manager, player_manager)
         elif choice in ("exit", None):
