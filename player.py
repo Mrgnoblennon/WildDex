@@ -1,3 +1,4 @@
+# keep track of the player's progress and discoveries
 class Player:
     def __init__(self, username):
         self.username = username
@@ -11,12 +12,14 @@ class Player:
     def gain_xp(self, amount):
         self.xp += amount
 
+        # allow multiple level ups if the player earns enough xp at once
         while self.xp >= 100:
             self.xp -= 100
             self.level += 1
 
     # award xp for spotting an animal
     def discover_animal(self, animal):
+        # only award the new discovery bonus if this animal id has not been recorded before
         if animal.id not in self.discovered_species:
             self.discovered_species.add(animal.id)
             self.gain_xp(50)
