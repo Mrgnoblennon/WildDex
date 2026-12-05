@@ -288,7 +288,7 @@ def get_ecological_info(scientific_name):
 
                 if text:
                     # limit the amount of text displayed for each category
-                    result[category] = text[:1200]
+                    result[category] = text
 
         return result
 
