@@ -216,7 +216,8 @@ class WildDexManager:
                 "date": sighting.date,
                 "latitude": sighting.latitude,
                 "longitude": sighting.longitude,
-                "notes": sighting.notes
+                "notes": sighting.notes,
+                "location": sighting.location
             })
 
         try:
@@ -271,7 +272,7 @@ class WildDexManager:
                     item["date"],
                     item["latitude"],
                     item["longitude"],
-                    # use an empty string if the saved sighting has no notes key
+                    # use empty strings if older sightings have no notes or location
                     item.get("notes", ""),
                     item.get("location", "")
                 )
