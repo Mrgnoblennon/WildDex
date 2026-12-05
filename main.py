@@ -111,11 +111,13 @@ def select_menu(title, options):
     return None if result in (None, back_value) else result
 
 
-def choose_location():
+def choose_location(for_sighting=False):
     # allow the user to choose a state and then a location
     while True:
         clear_screen()
         heading("CHOOSE A STATE OR TERRITORY")
+        if for_sighting:
+            note("(Choose a sighting location using predefined coordinates, not live GPS.)")
         # use the state names from the locations dictionary
         state = select_menu(
             "Choose a state (select Back to return)",
@@ -584,12 +586,16 @@ def add_sighting(manager, player_manager, animal=None):
             return
     detail("Animal", animal.name)
 
-    # use the player's own location rather than copying another person's coordinates
-    location = input("Where did you see it? ").strip()
-    if not location:
-        note("Please enter a location.")
-        pause()
+    # reuse predefined locations instead of asking for the player's gps coordinates
+    selected_location = choose_location(for_sighting=True)
+    if selected_location is None:
         return
+    location, latitude, longitude, radius = selected_location
+    clear_screen()
+    heading("ADD WILDLIFE SIGHTING")
+    detail("Animal", animal.name)
+    detail("Location", location)
+    note("(Predefined coordinates are used for demo purposes instead of live GPS.)")
     sighting_date = input("Date (YYYY-MM-DD, blank for today): ").strip()
     if not sighting_date:
         sighting_date = date_type.today().isoformat()
@@ -603,12 +609,12 @@ def add_sighting(manager, player_manager, animal=None):
     if not questionary.confirm("Save this sighting?", default=True).ask():
         return
 
-    # find an unused sighting id and leave unknown coordinates empty
+    # find an unused sighting id and use the selected locations coordinates
     sighting_id = 1
     for saved in manager.sightings:
         if saved.sighting_id >= sighting_id:
             sighting_id = saved.sighting_id + 1
-    sighting = Sighting(sighting_id, animal, "", sighting_date, None, None, notes, location)
+    sighting = Sighting(sighting_id, animal, "", sighting_date, latitude, longitude, notes, location)
     if manager.add_sighting(sighting):
         player = player_manager.player
         previous_xp = player.xp
