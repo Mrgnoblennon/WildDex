@@ -23,6 +23,7 @@ params = {
 def fetch_observations(latitude=-31.9965, longitude=115.5404, radius=7):
     # keep collection of each individual observation object
     observations = []
+    # copy the default settings so changing the location does not change the original dictionary
     search_params = params.copy()
     search_params["lat"] = latitude
     search_params["lng"] = longitude
@@ -30,20 +31,25 @@ def fetch_observations(latitude=-31.9965, longitude=115.5404, radius=7):
     try:
         print("Connection started...")
 
+        # send the location and search settings to the api with a timeout
         response = requests.get(url, params=search_params, timeout=10)
+        # raise an error if the server returns an unsuccessful http status
         response.raise_for_status()
         data = response.json()
 
+        # skip observations that do not have the species or coordinate data needed by the app
         for result in data["results"]:
             if (
                 result.get("species_guess") is not None
                 and result.get("taxon") is not None
                 and result.get("geojson") is not None
             ):
+                # geojson stores longitude first and latitude second
                 coordinates = result["geojson"]["coordinates"]
                 latitude = coordinates[1]
                 longitude = coordinates[0]
 
+                # create an animal object using the species details returned by the api
                 new_animal = Animal(
                     result["taxon"]["id"],
                     result.get("species_guess"),
@@ -51,6 +57,7 @@ def fetch_observations(latitude=-31.9965, longitude=115.5404, radius=7):
                     result["taxon"]["rank"]
                 )
 
+                # translate scientific animal group names into labels used by the field guide
                 groups = {
                     "Aves": "Birds",
                     "Mammalia": "Mammals",
@@ -68,16 +75,19 @@ def fetch_observations(latitude=-31.9965, longitude=115.5404, radius=7):
                     "iconic_taxon_name"
                 )
 
+                # use other as the group if the api category is not recognised
                 new_animal.group = groups.get(
                     iconic_group, "Other"
                 )               
 
                 image_urls = []
 
+                # request larger versions of the observation photos instead of square thumbnails
                 for photo in result.get("photos", []):
                     image_url = photo["url"].replace("square", "large")
                     image_urls.append(image_url)
 
+                # combine the animal object with the observer, location and photo details
                 new_observation = Observation(
                     new_animal,
                     result.get("user", {}).get("login", "Unknown"),
@@ -96,6 +106,7 @@ def fetch_observations(latitude=-31.9965, longitude=115.5404, radius=7):
     else:
         print("Connection successful!")
 
+    # run this whether the request succeeds or fails
     finally:
         print("Connection over")
 
@@ -112,6 +123,7 @@ def search_species(observations, search_name):
     for observation in observations:
         name = observation.animal.name.lower()
 
+        # increase the count for an existing species or start its count at one
         if name in species_count:
             species_count[name] += 1
         else:
@@ -125,7 +137,7 @@ def search_species(observations, search_name):
 
 
 def generate_map(observations):
-    # centre map around the retrieved observations
+    # use the first observation as the starting position of the map
     first = observations[0]
 
     wildlife_map = folium.Map(
@@ -144,6 +156,7 @@ def generate_map(observations):
                 f'width="200"></p>'
             )
 
+        # place a marker at the observation coordinates with a clickable popup
         folium.Marker(
             location=[
                 observation.latitude,
@@ -154,6 +167,7 @@ def generate_map(observations):
 
     # save map as html
     output_folder = Path(__file__).resolve().parent / "generated"
+    # create the output folder if it does not already exist
     output_folder.mkdir(exist_ok=True)
 
     output_file = output_folder / "wilddex_map.html"
@@ -188,6 +202,7 @@ def main():
     generate_map(observations)
 
 
+# only run the standalone demo when this file is executed directly
 if __name__ == "__main__":
     main()
 
