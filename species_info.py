@@ -12,6 +12,7 @@ def get_species_info(scientific_name):
     if not scientific_name:
         return None
 
+    # replace spaces with underscores and encode the name so it can be used in a url
     page_title = quote(
         scientific_name.strip().replace(" ", "_"),
         safe=""
@@ -35,6 +36,7 @@ def get_species_info(scientific_name):
             timeout=10
         )
 
+        # return no information if wikipedia has no matching page
         if response.status_code == 404:
             return None
 
@@ -50,12 +52,14 @@ def get_species_info(scientific_name):
         if not summary:
             return None
 
+        # retrieve the original article link from the nested response dictionaries
         article_url = (
             data.get("content_urls", {})
                 .get("desktop", {})
                 .get("page")
         )
 
+        # return the information needed by the species display
         return {
             "title": data.get("title", scientific_name),
             "description": data.get("description"),
@@ -104,12 +108,14 @@ def display_species_info(animal):
     print("\nSPECIES OVERVIEW")
     print("-" * 48)
 
+    # wrap each paragraph to fit the terminal rather than printing one long line
     for paragraph in info["summary"].split("\n"):
         if paragraph.strip():
             print(textwrap.fill(paragraph, width=76))
             print()
 
 
+    # retrieve the extra habitat and ecology sections separately from the summary
     ecology = get_ecological_info(animal.scientific_name)
 
     print("\nHABITAT AND DISTRIBUTION")
@@ -145,27 +151,34 @@ def display_species_info(animal):
     )
 
 
+# use the built in html parser to extract readable text from wikipedia sections
 class SectionTextParser(HTMLParser):
     # convert a wikipedia section into readable text.
     def __init__(self):
         super().__init__()
         self.parts = []
+        # track whether the parser is inside a tag that should be ignored
         self.skip = 0
 
+    # called by the parser when an opening html tag is found
     def handle_starttag(self, tag, attrs):
         if tag in ("sup", "style", "script"):
             self.skip += 1
+        # add spacing between paragraphs and list items outside ignored tags
         elif tag in ("p", "li") and not self.skip:
             self.parts.append("\n")
 
+    # stop ignoring content once the matching closing tag is reached
     def handle_endtag(self, tag):
         if tag in ("sup", "style", "script") and self.skip:
             self.skip -= 1
 
+    # only collect text that is outside the ignored tags
     def handle_data(self, data):
         if not self.skip:
             self.parts.append(data)
 
+    # join the collected text and remove extra whitespace and html character encoding
     def get_text(self):
         return " ".join(
             unescape("".join(self.parts)).split()
@@ -173,7 +186,7 @@ class SectionTextParser(HTMLParser):
 
 
 def get_ecological_info(scientific_name):
-    # find relevant habitat and ecology article sections.
+    # start with empty values in case the article has no matching sections
     result = {
         "habitat": None,
         "ecology": None,
@@ -190,6 +203,7 @@ def get_ecological_info(scientific_name):
     }
 
     try:
+        # request the list of article sections before retrieving their contents
         response = requests.get(
             api_url,
             params={
@@ -216,6 +230,7 @@ def get_ecological_info(scientific_name):
             + quote(title.replace(" ", "_"), safe="")
         )
 
+        # group possible section headings by the type of information we want
         keywords = {
             "habitat": (
                 "habitat", "distribution", "range"
@@ -230,9 +245,11 @@ def get_ecological_info(scientific_name):
             heading = section.get("line", "").lower()
 
             for category, terms in keywords.items():
+                # skip categories that already have a matching section
                 if result[category] is not None:
                     continue
 
+                # check whether any of the category keywords appear in the section heading
                 matching_section = False
                 for term in terms:
                     if term in heading:
@@ -241,6 +258,7 @@ def get_ecological_info(scientific_name):
                 if not matching_section:
                     continue
 
+                # request the html for the matching section using its index
                 detail = requests.get(
                     api_url,
                     params={
@@ -255,6 +273,7 @@ def get_ecological_info(scientific_name):
                 )
                 detail.raise_for_status()
 
+                # extract the section html from the nested api response
                 html = (
                     detail.json()
                     .get("parse", {})
@@ -262,11 +281,13 @@ def get_ecological_info(scientific_name):
                     .get("*", "")
                 )
 
+                # feed the html into our parser to get plain text
                 parser = SectionTextParser()
                 parser.feed(html)
                 text = parser.get_text()
 
                 if text:
+                    # limit the amount of text displayed for each category
                     result[category] = text[:1200]
 
         return result
