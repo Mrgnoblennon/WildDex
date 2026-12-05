@@ -153,36 +153,35 @@ def display_species_info(animal):
 
 # use the built in html parser to extract readable text from wikipedia sections
 class SectionTextParser(HTMLParser):
-    # convert a wikipedia section into readable text.
     def __init__(self):
         super().__init__()
         self.parts = []
-        # track whether the parser is inside a tag that should be ignored
+        self.in_paragraph = False
         self.skip = 0
 
-    # called by the parser when an opening html tag is found
     def handle_starttag(self, tag, attrs):
-        if tag in ("sup", "style", "script"):
+        # only collect article paragraphs and ignore citations within them
+        if tag == "p":
+            self.in_paragraph = True
+        elif tag in ("sup", "style", "script"):
             self.skip += 1
-        # add spacing between paragraphs and list items outside ignored tags
-        elif tag in ("p", "li") and not self.skip:
-            self.parts.append("\n")
 
-    # stop ignoring content once the matching closing tag is reached
     def handle_endtag(self, tag):
-        if tag in ("sup", "style", "script") and self.skip:
+        # separate paragraphs and stop collecting text outside them
+        if tag == "p":
+            self.in_paragraph = False
+            self.parts.append("\n")
+        elif tag in ("sup", "style", "script") and self.skip:
             self.skip -= 1
 
-    # only collect text that is outside the ignored tags
     def handle_data(self, data):
-        if not self.skip:
+        # ignore headings, navigation, captions and reference lists outside paragraphs
+        if self.in_paragraph and not self.skip:
             self.parts.append(data)
 
-    # join the collected text and remove extra whitespace and html character encoding
     def get_text(self):
-        return " ".join(
-            unescape("".join(self.parts)).split()
-        )
+        # combine the collected text and remove extra whitespace
+        return " ".join(unescape("".join(self.parts)).split())
 
 
 def get_ecological_info(scientific_name):
