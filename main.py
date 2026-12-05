@@ -92,10 +92,11 @@ def progress_bar(current, maximum):
 def select_menu(title, options):
     # create a menu that uses arrow keys and allows the user to go back
     back_value = "__wilddex_back__"
-    choices = []
+    # leave a gap between the menu heading and the first option
+    choices = [Separator(" ")]
     # turn each label and value into a questionary choice
     for index, (label, value) in enumerate(options):
-        # add space between options except before the first one
+        # add space between the remaining options
         if index:
             choices.append(Separator(" "))
         choices.append(questionary.Choice(
@@ -551,16 +552,18 @@ def view_sightings(manager):
             heading("MY SIGHTING DETAILS")
             section("Sighting identity")
             detail("ID", sighting.sighting_id)
-            print(f"Animal: {sighting.animal.name}")
-            print(f"Scientific name: {sighting.animal.scientific_name}")
+            detail("Animal", sighting.animal.name)
+            detail("Scientific name", sighting.animal.scientific_name)
             section("Sighting details")
             detail("Date", sighting.date)
             detail("Location", sighting.location or "Not recorded")
             if sighting.latitude is not None:
                 detail("Coordinates", f"{sighting.latitude}, {sighting.longitude}")
             section("Additional information")
-            detail("Image", sighting.image or "None")
-            print(f"Notes: {sighting.notes or 'None'}")
+            # only show an image if one was saved with an older sighting
+            if sighting.image:
+                detail("Image", sighting.image)
+            detail("Notes", sighting.notes or "None")
             pause()
 
 
@@ -569,7 +572,7 @@ def add_sighting(manager, player_manager, animal=None):
     heading("ADD WILDLIFE SIGHTING")
     # skip the search if the player already selected an animal in the field guide
     if animal is None:
-        search = input("Animal name: ").strip()
+        search = input("  Animal name: ").strip()
         if not search:
             return
         animals = find_animals(search)
@@ -596,16 +599,12 @@ def add_sighting(manager, player_manager, animal=None):
     detail("Animal", animal.name)
     detail("Location", location)
     note("(Predefined coordinates are used for demo purposes instead of live GPS.)")
-    sighting_date = input("Date (YYYY-MM-DD, blank for today): ").strip()
-    if not sighting_date:
-        sighting_date = date_type.today().isoformat()
-    notes = input("Notes (optional): ").strip()
-    try:
-        date_type.fromisoformat(sighting_date)
-    except ValueError:
-        note("Invalid date.")
-        pause()
-        return
+    # use todays date automatically so the discovery date cannot be changed
+    sighting_date = date_type.today().isoformat()
+    detail("Date", sighting_date)
+    print()
+    notes = input("  Notes (optional): ").strip()
+    print()
     if not questionary.confirm("Save this sighting?", default=True).ask():
         return
 
@@ -637,7 +636,7 @@ def add_sighting(manager, player_manager, animal=None):
             note("Sighting saved but player progress could not be saved.")
     pause()
 
-# reuse this menu when selecting a sighting to edit or delete
+# select a saved sighting to edit its notes
 def choose_saved_sighting(manager, title):
     if not manager.sightings:
         print("\nNo saved sightings available.")
@@ -648,10 +647,10 @@ def choose_saved_sighting(manager, title):
     return select_menu(title, options)
 
 
-# allow the user to change the details of a saved sighting
+# allow the user to edit notes without changing the original discovery
 def edit_sighting(manager):
     clear_screen()
-    heading("EDIT WILDLIFE SIGHTING")
+    heading("EDIT SIGHTING NOTES")
     sighting_id = choose_saved_sighting(manager, "Which sighting would you like to edit?")
     if sighting_id is None:
         return
@@ -665,63 +664,16 @@ def edit_sighting(manager):
         print("Sighting not found.")
         pause()
         return
-    print("\nPress Enter to keep the existing value.\n")
-    # keep the current values for the prompts and store changes separately
-    updates = {}
-    fields = {
-        "location": selected.location,
-        "date": selected.date,
-        "notes": selected.notes,
-    }
-
-    try:
-        # leave the existing value alone if the user enters nothing
-        for field, current in fields.items():
-            new_value = input(f"{field.replace('_', ' ').title()} [{current}]: ").strip()
-            if new_value:
-                # convert the new coordinates to numbers and check their ranges
-                if field in ("latitude", "longitude"):
-                    new_value = float(new_value)
-                    if field == "latitude" and not -90 <= new_value <= 90:
-                        raise ValueError("Latitude must be between -90 and 90.")
-                    if field == "longitude" and not -180 <= new_value <= 180:
-                        raise ValueError("Longitude must be between -180 and 180.")
-                # check that the new date is in a valid format
-                elif field == "date":
-                    date_type.fromisoformat(new_value)
-                updates[field] = new_value
-        # pass the changed fields to the manager to validate and save them
-        if updates:
-            manager.edit_sighting(sighting_id, updates)
-        else:
-            print("No changes made.")
-    except ValueError as error:
-        print(f"Invalid input: {error}")
-    pause()
-
-
-# ask the user to confirm before deleting the selected sighting
-def delete_sighting(manager):
-    clear_screen()
-    heading("DELETE WILDLIFE SIGHTING")
-    sighting_id = choose_saved_sighting(manager, "Which sighting would you like to delete?")
-    if sighting_id is None:
-        return
-    selected = None
-    for saved_sighting in manager.sightings:
-        if saved_sighting.sighting_id == sighting_id:
-            selected = saved_sighting
-            break
-    if selected is None:
-        print("Sighting not found.")
-        pause()
-        return
-    # select no by default to prevent accidental deletion
-    confirmed = questionary.confirm(f"Delete {selected.animal.name} (#{sighting_id})?", default=False).ask()
-    if confirmed:
-        manager.delete_sighting(sighting_id)
-    else:
-        print("Deletion cancelled.")
+    detail("Animal", selected.animal.name)
+    detail("Date", selected.date)
+    detail("Current notes", selected.notes or "None")
+    print()
+    # only allow notes to change so the original discovery stays intact
+    notes = questionary.text("Edit notes (blank clears notes):",
+                             default=selected.notes).ask()
+    if notes is not None:
+        if questionary.confirm("Save updated notes?", default=True).ask():
+            manager.edit_sighting(sighting_id, {"notes": notes.strip()})
     pause()
 
 
@@ -881,12 +833,11 @@ def collection_menu(manager, player_manager):
     while True:
         clear_screen()
         heading("MY COLLECTION")
-        print(f"\nSaved sightings: {len(manager.sightings)}\n")
+        detail("Saved sightings", len(manager.sightings))
         choice = select_menu("Collection", [
             ("View My Sightings", "view"),
             ("Add a Sighting", "add"),
-            ("Edit a Sighting", "edit"),
-            ("Delete a Sighting", "delete"),
+            ("Edit Sighting Notes", "edit"),
             ("Back to Main Menu", None),
         ])
         if choice is None:
@@ -897,8 +848,6 @@ def collection_menu(manager, player_manager):
             add_sighting(manager, player_manager)
         elif choice == "edit":
             edit_sighting(manager)
-        elif choice == "delete":
-            delete_sighting(manager)
 
 
 # allow the user to view their progress and wildlife statistics
