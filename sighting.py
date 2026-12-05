@@ -2,6 +2,7 @@
 class Sighting:
   def __init__(self, sighting_id,  animal, image, date, latitude, longitude, notes=""):
     self.sighting_id = sighting_id
+    # keep the animal object alongside the details of the user's own sighting
     self.animal = animal
     self.image = image
     self.date = date
@@ -9,5 +10,6 @@ class Sighting:
     self.longitude = longitude
     self.notes = notes
   
+  # return the saved sighting details in a readable format
   def get_info(self):
     return f"{self.sighting_id}, {self.animal.name}, {self.image}, {self.date}, {self.latitude}, {self.longitude}, {self.notes}" 
