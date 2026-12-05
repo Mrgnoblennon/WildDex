@@ -49,6 +49,10 @@ class WildDexManager:
         except (ValueError, TypeError):
             return False
 
+        # allow sightings without coordinates as long as the player provides a location
+        if sighting.latitude is None and sighting.longitude is None:
+            return isinstance(sighting.location, str) and bool(sighting.location.strip())
+
         # check coordinates
         try:
             latitude = float(sighting.latitude)
@@ -123,7 +127,8 @@ class WildDexManager:
                     "date": sighting.date,
                     "latitude": sighting.latitude,
                     "longitude": sighting.longitude,
-                    "notes": sighting.notes
+                    "notes": sighting.notes,
+                    "location": sighting.location
                 }
 
                 # only allow supported fields
@@ -161,7 +166,7 @@ class WildDexManager:
 
                 # restore the remaining sighting attributes using the original dictionary
                 for field in (
-                    "image", "date", "latitude", "longitude", "notes"
+                    "image", "date", "latitude", "longitude", "notes", "location"
                 ):
                     setattr(sighting, field, original[field])
 
@@ -206,6 +211,7 @@ class WildDexManager:
                 "animal_name": sighting.animal.name,
                 "scientific_name": sighting.animal.scientific_name,
                 "rank": sighting.animal.rank,
+                "group": getattr(sighting.animal, "group", "Unknown"),
                 "image": sighting.image,
                 "date": sighting.date,
                 "latitude": sighting.latitude,
@@ -254,6 +260,9 @@ class WildDexManager:
                     item["rank"]
                 )
 
+                # restore the animal group if it was saved with the sighting
+                animal.group = item.get("group", "Unknown")
+
                 # recreate the sighting object
                 sighting = Sighting(
                     item["id"],
@@ -263,7 +272,8 @@ class WildDexManager:
                     item["latitude"],
                     item["longitude"],
                     # use an empty string if the saved sighting has no notes key
-                    item.get("notes", "")
+                    item.get("notes", ""),
+                    item.get("location", "")
                 )
 
                 loaded_sightings.append(sighting)
