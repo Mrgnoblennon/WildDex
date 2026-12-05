@@ -11,7 +11,7 @@ from sighting import Sighting
 
 import requests
 from unittest.mock import patch, Mock
-from inaturalistAPI import fetch_observations, search_species
+from inaturalistAPI import fetch_observations, search_species, find_animals
 
 # check that animal objects store and return the expected details
 class TestAnimal(unittest.TestCase):
@@ -151,6 +151,43 @@ class TestWildDexManager(unittest.TestCase):
 
         self.assertEqual(len(new_manager.sightings), 1)
         self.assertEqual(new_manager.sightings[0].animal.name, "Quokka")
+
+    # check that the selected location and its coordinates survive saving and loading
+    def test_location_persistence(self):
+        self.sighting.location = "Rottnest Island"
+        self.assertTrue(self.manager.add_sighting(self.sighting))
+        self.manager.load_sightings()
+        saved = self.manager.sightings[0]
+        self.assertEqual(saved.location, "Rottnest Island")
+        self.assertEqual(saved.latitude, -31.995)
+        self.assertEqual(saved.longitude, 115.54)
+
+    # keep the animal group available for collection statistics and achievements
+    def test_group_persistence(self):
+        self.animal.group = "Mammals"
+        self.assertTrue(self.manager.add_sighting(self.sighting))
+        self.manager.load_sightings()
+        self.assertEqual(self.manager.sightings[0].animal.group, "Mammals")
+
+    # check that editing notes does not change the original discovery
+    def test_edit_notes(self):
+        self.assertTrue(self.manager.add_sighting(self.sighting))
+        self.assertTrue(self.manager.edit_sighting(1, {"notes": "Near the beach"}))
+        self.manager.load_sightings()
+        saved = self.manager.sightings[0]
+        self.assertEqual(saved.notes, "Near the beach")
+        self.assertEqual(saved.animal.id, 1)
+        self.assertEqual(saved.animal.name, "Quokka")
+        self.assertEqual(saved.date, "2026-11-22")
+        self.assertEqual(saved.latitude, -31.995)
+        self.assertEqual(saved.longitude, 115.54)
+
+    # allow the player to remove their notes without deleting the sighting
+    def test_clear_notes(self):
+        self.assertTrue(self.manager.add_sighting(self.sighting))
+        self.assertTrue(self.manager.edit_sighting(1, {"notes": ""}))
+        self.manager.load_sightings()
+        self.assertEqual(self.manager.sightings[0].notes, "")
 
     def test_duplicate_id(self):
         self.manager.add_sighting(self.sighting)
@@ -346,6 +383,38 @@ class TestINaturalistAPI(unittest.TestCase):
 
         self.assertEqual(len(observations), 0)
 
+    # simulate a species search and check the returned animal details
+    @patch("inaturalistAPI.requests.get")
+    def test_find_animals(self, mock_get):
+        mock_get.return_value.json.return_value = {
+            "results": [{
+                "id": 1,
+                "name": "Setonix brachyurus",
+                "preferred_common_name": "Quokka",
+                "rank": "species",
+                "iconic_taxon_name": "Mammalia"
+            }]
+        }
+        animals = find_animals("quokka")
+        self.assertEqual(len(animals), 1)
+        self.assertIsInstance(animals[0], Animal)
+        self.assertEqual(animals[0].id, 1)
+        self.assertEqual(animals[0].name, "Quokka")
+        self.assertEqual(animals[0].scientific_name, "Setonix brachyurus")
+        self.assertEqual(animals[0].group, "Mammals")
+
+    # make sure a failed species search does not crash the app
+    @patch("inaturalistAPI.requests.get")
+    def test_find_animals_connection_failure(self, mock_get):
+        mock_get.side_effect = requests.exceptions.ConnectionError("Connection failed")
+        self.assertEqual(find_animals("quokka"), [])
+
+    # check that a search with no matches returns an empty list
+    @patch("inaturalistAPI.requests.get")
+    def test_find_animals_no_results(self, mock_get):
+        mock_get.return_value.json.return_value = {"results": []}
+        self.assertEqual(find_animals("unknown animal"), [])
+
     def test_search_species(self):
         # create a sample observation
         from observation import Observation
@@ -431,6 +500,36 @@ class TestJSONReliability(unittest.TestCase):
 
         # corrupted data should not create sightings
         self.assertEqual(manager.sightings, [])
+
+
+# check the date assigned by the actual sighting registration function
+class TestSightingRegistration(unittest.TestCase):
+
+    def test_automatic_sighting_date(self):
+        from datetime import date
+        from main import add_sighting
+
+        animal = Animal(1, "Quokka", "Setonix brachyurus", "species")
+        manager = Mock()
+        manager.sightings = []
+        # stop after capturing the sighting so no player data is changed
+        manager.add_sighting.return_value = False
+        player_manager = Mock()
+        today = date.today().isoformat()
+
+        # simulate the location selection, notes and confirmation
+        with patch("main.clear_screen"), patch("main.pause"), \
+                patch("main.choose_location", return_value=("Rottnest Island", -31.995, 115.54, 7)), \
+                patch("builtins.input", return_value="Test notes"), \
+                patch("main.questionary.confirm") as confirm:
+            confirm.return_value.ask.return_value = True
+            add_sighting(manager, player_manager, animal)
+
+        manager.add_sighting.assert_called_once()
+        saved = manager.add_sighting.call_args[0][0]
+        self.assertEqual(saved.date, today)
+        self.assertEqual(saved.location, "Rottnest Island")
+        self.assertEqual(saved.notes, "Test notes")
 
 
 if __name__ == "__main__":
