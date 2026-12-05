@@ -13,6 +13,7 @@ import requests
 from unittest.mock import patch, Mock
 from inaturalistAPI import fetch_observations, search_species
 
+# check that animal objects store and return the expected details
 class TestAnimal(unittest.TestCase):
 
     def test_animal_attributes(self):
@@ -43,6 +44,7 @@ class TestAnimal(unittest.TestCase):
         self.assertEqual(animal.get_info(), expected)
 
 
+# check starting values, xp and discovery rewards
 class TestPlayer(unittest.TestCase):
 
     def test_player_creation(self):
@@ -62,6 +64,7 @@ class TestPlayer(unittest.TestCase):
         self.assertEqual(player.xp, 50)
         self.assertEqual(player.level, 1)
 
+    # check that leftover xp carries over after levelling up
     def test_level_up(self):
         player = Player("Explorer")
 
@@ -79,6 +82,7 @@ class TestPlayer(unittest.TestCase):
         self.assertEqual(player.xp, 50)
         self.assertIn(1, player.discovered_species)
 
+    # check that repeat discoveries award less xp without duplicating species
     def test_repeat_species_discovery(self):
         player = Player("Explorer")
         animal = Animal(1, "Quokka", "Setonix brachyurus", "species")
@@ -90,6 +94,7 @@ class TestPlayer(unittest.TestCase):
         self.assertEqual(len(player.discovered_species), 1)
 
 
+# test sighting management without touching the real collection
 class TestWildDexManager(unittest.TestCase):
 
     def setUp(self):
@@ -97,7 +102,7 @@ class TestWildDexManager(unittest.TestCase):
         self.temp_dir = tempfile.TemporaryDirectory()
         self.file_path = Path(self.temp_dir.name) / "sightings.json"
 
-        # create manager without loading real sightings
+        # bypass init so the manager does not load the real sightings file
         self.manager = WildDexManager.__new__(WildDexManager)
         self.manager.sightings = []
         self.manager.file_path = self.file_path
@@ -199,6 +204,7 @@ class TestWildDexManager(unittest.TestCase):
         self.assertEqual(len(self.manager.sightings), 0)
 
 
+    # check that a failed edit restores the original latitude
     def test_edit_invalid_latitude(self):
         self.manager.add_sighting(self.sighting)
 
@@ -212,6 +218,7 @@ class TestWildDexManager(unittest.TestCase):
             -31.995
         )
 
+    # check that an invalid date does not overwrite the original
     def test_edit_invalid_date(self):
         self.manager.add_sighting(self.sighting)
 
@@ -225,6 +232,7 @@ class TestWildDexManager(unittest.TestCase):
             "2026-11-22"
         )
 
+    # check that a blank name does not overwrite the original
     def test_edit_empty_animal_name(self):
         self.manager.add_sighting(self.sighting)
 
@@ -239,6 +247,7 @@ class TestWildDexManager(unittest.TestCase):
         )
 
 
+# simulate api responses so tests do not rely on a live connection
 class TestINaturalistAPI(unittest.TestCase):
 
     def setUp(self):
@@ -347,6 +356,7 @@ class TestINaturalistAPI(unittest.TestCase):
         )
 
 
+# check how the app handles corrupted files and failed saves
 class TestJSONReliability(unittest.TestCase):
 
     def setUp(self):
