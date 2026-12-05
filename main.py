@@ -1,4 +1,4 @@
-# wilddex command-line interface with keyboard-driven menus.
+# main terminal interface for wilddex
 import os
 import sys
 from datetime import date as date_type
@@ -16,15 +16,17 @@ from conservation import get_conservation_status
 from species_info import display_species_info
 
 
-# nature-inspired palette. respect no_color and non-interactive terminals.
+# only use colours if the terminal supports them and colours havent been disabled
 USE_COLOR = sys.stdout.isatty() and "NO_COLOR" not in os.environ
 
+# colour codes used throughout the app
 SAGE = "\033[38;2;164;214;176m"
 AMBER = "\033[38;2;227;199;140m"
 BLUE = "\033[38;2;141;169;184m"
 CORAL = "\033[38;2;225;139;128m"
 RESET = "\033[0m"
 
+# styling for the questionary menus
 MENU_STYLE = Style([
     ("qmark", "fg:#A4D6B0 bold"),
     ("question", "fg:#E3C78C bold"),
@@ -38,18 +40,23 @@ MENU_STYLE = Style([
 ]) if USE_COLOR else None
 
 
+# helper functions used throughout the app to keep the interface consistent and avoid repeating code
+# add colour to text then reset it so the next text isnt affected
 def colored(text, color):
     return f"{color}{text}{RESET}" if USE_COLOR else str(text)
 
 
+# clear the terminal using the command for the current operating system
 def clear_screen():
     os.system("cls" if os.name == "nt" else "clear")
 
 
+# wait for the user to press enter before going back
 def pause():
     input("\nPress Enter to return...")
 
 
+# print the main heading with a border
 def heading(title):
     print("\n" + colored("=" * 54, SAGE))
     print(colored(f"  {title}", SAGE))
@@ -57,6 +64,7 @@ def heading(title):
     print()
 
 
+# print a smaller heading for each section
 def section(title):
     print()
     print(colored(f"  {title.upper()}", AMBER))
@@ -64,19 +72,23 @@ def section(title):
     print()
 
 
+# highlight the label so its easier to distinguish from the value
 def detail(label, value):
     print(f"  {colored(label + ':', BLUE)} {value}")
 
 
+# print a message with some indentation
 def note(message):
     print(f"  {message}")
 
 
 def select_menu(title, options):
-    # spaced arrow-key menu with a reliable explicit back option.
+    # create a menu that uses arrow keys and allows the user to go back
     back_value = "__wilddex_back__"
     choices = []
+    # turn each label and value into a questionary choice
     for index, (label, value) in enumerate(options):
+        # add space between options except before the first one
         if index:
             choices.append(Separator(" "))
         choices.append(questionary.Choice(
@@ -88,14 +100,16 @@ def select_menu(title, options):
         title, choices=choices, use_shortcuts=False,
         style=MENU_STYLE,
     ).ask()
+    # return none if the user cancels or selects back
     return None if result in (None, back_value) else result
 
 
 def choose_location():
-    # choose an australian state, then a wildlife location.
+    # allow the user to choose a state and then a location
     while True:
         clear_screen()
         heading("CHOOSE A STATE OR TERRITORY")
+        # use the state names from the locations dictionary
         state = select_menu(
             "Choose a state (select Back to return)",
             [(name, name) for name in LOCATIONS] + [("Back", None)],
@@ -104,16 +118,19 @@ def choose_location():
             return None
         clear_screen()
         heading(state.upper())
+        # only show locations within the selected state
         location = select_menu(
             "Choose a location (select Back to return)",
             [(name, name) for name in LOCATIONS[state]] + [("Back to states", None)],
         )
         if location is None:
             continue
+        # get the coordinates and radius stored for this location
         latitude, longitude, radius = LOCATIONS[state][location]
         return location, latitude, longitude, radius
 
 
+# show the details of an individual observation from the api
 def view_observation_details(observation):
     clear_screen()
     heading("OBSERVATION DETAILS")
@@ -131,6 +148,7 @@ def view_observation_details(observation):
     section("Photographs")
     if observation.image_urls:
         
+        # only show the first three photo links and number them from one
         for number, image_url in enumerate(observation.image_urls[:3], start=1):
             print(f"{number}. {image_url}")
     else:
@@ -138,6 +156,7 @@ def view_observation_details(observation):
     pause()
 
 
+# show five observations at a time so the list isnt too long
 def browse_observations(observations):
     if not observations:
         print("Retrieve wildlife observations first.")
@@ -148,15 +167,19 @@ def browse_observations(observations):
         clear_screen()
         heading("BROWSE WILDLIFE OBSERVATIONS")
         start = page * page_size
+        # get the observations that belong to the current page
         current = observations[start:start + page_size]
+        # round up so any leftover observations get their own page
         total_pages = (len(observations) + page_size - 1) // page_size
         print(f"\nPage {page + 1}/{total_pages} | {len(observations)} observations\n")
         options = []
+        # use the observation itself as the value so we can access its fields later
         for index, observation in enumerate(current, start=start + 1):
             label = f"{index}. {observation.animal.name} | {observation.date or 'Unknown date'}"
             options.append((label, observation))
         if page > 0:
             options.append(("← Previous page", "previous"))
+        # only show next if there are more observations to display
         if start + page_size < len(observations):
             options.append(("Next page →", "next"))
         options.append(("Back", None))
@@ -172,7 +195,7 @@ def browse_observations(observations):
 
 
 def wildlife_field_guide(observations):
-    # browse unique taxa with searchable, sortable, filterable results.
+    # allow the user to browse species and search, filter or sort them
     if not observations:
         clear_screen()
         heading("WILDLIFE FIELD GUIDE")
@@ -180,13 +203,16 @@ def wildlife_field_guide(observations):
         pause()
         return
 
+    # use animal ids as keys so observations of the same species are grouped together
     species = {}
     for observation in observations:
         animal_id = observation.animal.id
+        # create an empty list for an animal id if it doesnt exist yet
         if animal_id not in species:
             species[animal_id] = []
         species[animal_id].append(observation)
 
+    # set the default search, filter, sort and page values
     search_term = ""
     group_filter = "All groups"
     sort_mode = "A-Z"
@@ -196,33 +222,46 @@ def wildlife_field_guide(observations):
     while True:
         clear_screen()
         heading("WILDLIFE FIELD GUIDE")
+        # get each animal group once and sort the groups for the menu
         available_groups = sorted({
             getattr(records[0].animal, "group", "Unknown") or "Unknown"
             for records in species.values()
         })
+        # reset the filter if the selected group is no longer available
         if group_filter not in available_groups:
             group_filter = "All groups"
 
+        # store the ids of species that match the search and filter
         visible_ids = []
         for animal_id, records in species.items():
             animal = records[0].animal
+            # convert both names so the search isnt case sensitive
             name = (animal.name or "").casefold()
             scientific = (animal.scientific_name or "").casefold()
+            # use unknown if the animal doesnt have a group or its empty
             group = getattr(animal, "group", "Unknown") or "Unknown"
+            # skip the animal if neither name matches the search
             if search_term and search_term.casefold() not in name and search_term.casefold() not in scientific:
                 continue
+            # skip animals that arent in the selected group
             if group_filter != "All groups" and group != group_filter:
                 continue
             visible_ids.append(animal_id)
 
+        # sort the matching species based on the users selection
         if sort_mode == "Most observed":
+            # use negative counts to put the highest counts first and names to sort ties
             visible_ids.sort(key=lambda ident: (-len(species[ident]), (species[ident][0].animal.name or "").casefold()))
         elif sort_mode == "Least observed":
+            # use normal counts to put the lowest counts first and names to sort ties
             visible_ids.sort(key=lambda ident: (len(species[ident]), (species[ident][0].animal.name or "").casefold()))
         else:
+            # sort by name and reverse the order if z-a is selected
             visible_ids.sort(key=lambda ident: (species[ident][0].animal.name or "").casefold(), reverse=sort_mode == "Z-A")
 
+        # keep at least one page even if nothing matches
         total_pages = max(1, (len(visible_ids) + page_size - 1) // page_size)
+        # make sure the page still exists after applying filters
         page = min(page, total_pages - 1)
         start = page * page_size
         section("Results")
@@ -234,6 +273,7 @@ def wildlife_field_guide(observations):
         print()
 
         options = []
+        # only create choices for species on the current page
         for animal_id in visible_ids[start:start + page_size]:
             records = species[animal_id]
             animal = records[0].animal
@@ -244,6 +284,7 @@ def wildlife_field_guide(observations):
             options.append(("← Previous page", "__previous__"))
         if start + page_size < len(visible_ids):
             options.append(("Next page →", "__next__"))
+        # add the search, filter and navigation options below the species
         options.extend([
             ("Search species", "__search__"),
             ("Filter animal group", "__group__"),
@@ -258,29 +299,34 @@ def wildlife_field_guide(observations):
             page -= 1
         elif selected == "__next__":
             page += 1
+        # allow blank input to clear the search and go back to page one
         elif selected == "__search__":
             entered = questionary.text("Common or scientific name (blank clears search):", default=search_term).ask()
             if entered is not None:
                 search_term = entered.strip()
                 page = 0
+        # only change the group if the user selected one
         elif selected == "__group__":
             group = select_menu("Choose animal group", [("All groups", "All groups")] + [(name, name) for name in available_groups] + [("Back", None)])
             if group is not None:
                 group_filter = group
                 page = 0
+        # change the sort order and go back to page one
         elif selected == "__sort__":
             mode = select_menu("Sort field guide", [(name, name) for name in ("A-Z", "Z-A", "Most observed", "Least observed")] + [("Back", None)])
             if mode is not None:
                 sort_mode = mode
                 page = 0
+        # reset the field guide to its default settings
         elif selected == "__reset__":
             search_term, group_filter, sort_mode, page = "", "All groups", "A-Z", 0
         else:
+            # pass in all observations that belong to the selected animal id
             view_field_guide_species(species[selected])
 
 
 def view_field_guide_species(observations):
-    # display species details, conservation listings and further reading.
+    # show species details, conservation status and further information
     animal = observations[0].animal
     while True:
         clear_screen()
@@ -293,17 +339,20 @@ def view_field_guide_species(observations):
 
         section("Observation data")
         detail("Observations in current results", len(observations))
+        # get unique locations that arent empty and remove extra spaces
         locations = sorted({
             str(o.location).strip()
             for o in observations if o.location
         })
         detail("Recorded locations in results", len(locations))
+        # show up to five locations and tell the user how many are left
         for location in locations[:5]:
             note(f"- {location}")
         if len(locations) > 5:
             note(f"... and {len(locations) - 5} more")
 
         section("Photographs")
+        # get photo links from all observations without repeating links or changing their order
         photos = list(dict.fromkeys(
             url for o in observations for url in (o.image_urls or [])
         ))
@@ -314,11 +363,13 @@ def view_field_guide_species(observations):
             note("No photographs available.")
 
         section("Conservation information")
+        # use the animal id to retrieve its conservation information
         listings = get_conservation_status(animal.id)
         if not listings:
             detail("Conservation listing", "Not available")
             note("This does not mean the species is safe.")
         else:
+            # show each conservation listing and highlight relevant warnings
             for listing in listings:
                 code = listing["code"]
                 name = listing["name"]
@@ -357,9 +408,11 @@ def view_field_guide_species(observations):
             pause()
 
 
+# show all saved sightings of a particular animal
 def view_species_profile(animal_id, sightings):
     clear_screen()
     heading("SPECIES PROFILE")
+    # find sightings that match the selected animal id
     species_sightings = []
     for sighting in sightings:
         if sighting.animal.id == animal_id:
@@ -368,6 +421,7 @@ def view_species_profile(animal_id, sightings):
         print("No saved sightings found for this species.")
         pause()
         return
+    # get the animal details from the first matching sighting
     animal = species_sightings[0].animal
     section("Species identity")
     detail("Animal", animal.name)
@@ -386,13 +440,17 @@ def view_species_profile(animal_id, sightings):
     pause()
 
 
+# show discovered species that are still in the saved collection
 def view_discoveries(player, sightings):
+    # use a dictionary to group discovered animals and count their sightings
     collection = {}
     for sighting in sightings:
         animal = sighting.animal
+        # only include animals that the player has discovered
         if animal.id in player.discovered_species:
             if animal.id not in collection:
                 collection[animal.id] = {"name": animal.name, "scientific_name": animal.scientific_name, "count": 0}
+            # increase the count each time the same animal is found
             collection[animal.id]["count"] += 1
     while True:
         clear_screen()
@@ -414,9 +472,11 @@ def view_discoveries(player, sightings):
         view_species_profile(choice, sightings)
 
 
+# show statistics for the collection and player progress
 def view_wildlife_statistics(player, sightings):
     clear_screen()
     heading("WILDLIFE STATISTICS")
+    # use separate dictionaries to count sightings by animal and date
     species_counts = {}
     date_counts = {}
     for sighting in sightings:
@@ -424,6 +484,7 @@ def view_wildlife_statistics(player, sightings):
         if animal_id not in species_counts:
             species_counts[animal_id] = {"name": sighting.animal.name, "count": 0}
         species_counts[animal_id]["count"] += 1
+        # start the count at zero if the date hasnt been added yet
         date_counts[sighting.date] = date_counts.get(sighting.date, 0) + 1
     section("Player")
     detail("Player", player.username)
@@ -433,10 +494,12 @@ def view_wildlife_statistics(player, sightings):
     print(f"Unique species recorded: {len(species_counts)}")
     print(f"Lifetime species discovered: {len(player.discovered_species)}")
     if sightings:
+        # sort the species from most sightings to least sightings
         ranked = sorted(species_counts.values(), key=lambda item: item["count"], reverse=True)
         section("Top 5 most recorded species")
         for number, species in enumerate(ranked[:5], start=1):
             print(f"{number}. {species['name']} - {species['count']} sightings")
+        # find the date with the highest number of sightings
         busiest_date = max(date_counts, key=date_counts.get)
         section("Exploration activity")
         print(f"Most recorded animal: {ranked[0]['name']}")
@@ -447,6 +510,7 @@ def view_wildlife_statistics(player, sightings):
     pause()
 
 
+# allow the user to select a saved sighting and view its details
 def view_sightings(manager):
     while True:
         clear_screen()
@@ -463,6 +527,7 @@ def view_sightings(manager):
         selected_id = select_menu("Select a sighting to view details", options)
         if selected_id is None:
             return
+        # find the sighting using the selected id
         sighting = None
         for saved_sighting in manager.sightings:
             if saved_sighting.sighting_id == selected_id:
@@ -489,11 +554,12 @@ def add_sighting(manager, player_manager):
     heading("ADD WILDLIFE SIGHTING")
     print("\nEnter the details of an animal you personally observed.")
     try:
-        # choose an id greater than all existing sighting ids
+        # use an id higher than any existing sighting id to avoid duplicates
         sighting_id = 1
         for sighting in manager.sightings:
             if sighting.sighting_id >= sighting_id:
                 sighting_id = sighting.sighting_id + 1
+        # get the users input and convert numeric values to the correct types
         animal_id = int(input("Animal ID: "))
         animal_name = input("Animal name: ").strip()
         scientific_name = input("Scientific name: ").strip()
@@ -502,22 +568,28 @@ def add_sighting(manager, player_manager):
         latitude = float(input("Latitude: "))
         longitude = float(input("Longitude: "))
         notes = input("Notes (optional): ").strip()
+        # check required fields and make sure the coordinates are valid
         if not animal_name or not scientific_name or not sighting_date:
             print("\nAnimal name, scientific name and date are required.")
         elif not -90 <= latitude <= 90 or not -180 <= longitude <= 180:
             print("\nLatitude must be -90 to 90; longitude must be -180 to 180.")
         else:
+            # check the date before creating and saving the sighting
             date_type.fromisoformat(sighting_date)
             animal = Animal(animal_id, animal_name, scientific_name, "species")
             sighting = Sighting(sighting_id, animal, image, sighting_date, latitude, longitude, notes)
+            # only give the player xp if the sighting was saved successfully
             if manager.add_sighting(sighting):
                 player = player_manager.player
+                # keep a copy of the players progress in case saving fails
                 previous_xp, previous_level = player.xp, player.level
                 previous_discoveries = player.discovered_species.copy()
+                # award xp and register the discovery if its new
                 player.discover_animal(animal)
                 if player_manager.save_player():
                     print("Player progress saved!")
                 else:
+                    # restore the old progress if the player data couldnt be saved
                     player.xp, player.level = previous_xp, previous_level
                     player.discovered_species = previous_discoveries
                     print("Warning: Player progress could not be saved.")
@@ -526,6 +598,7 @@ def add_sighting(manager, player_manager):
     pause()
 
 
+# reuse this menu when selecting a sighting to edit or delete
 def choose_saved_sighting(manager, title):
     if not manager.sightings:
         print("\nNo saved sightings available.")
@@ -536,12 +609,14 @@ def choose_saved_sighting(manager, title):
     return select_menu(title, options)
 
 
+# allow the user to change the details of a saved sighting
 def edit_sighting(manager):
     clear_screen()
     heading("EDIT WILDLIFE SIGHTING")
     sighting_id = choose_saved_sighting(manager, "Which sighting would you like to edit?")
     if sighting_id is None:
         return
+    # find the sighting that matches the selected id
     selected = None
     for saved_sighting in manager.sightings:
         if saved_sighting.sighting_id == sighting_id:
@@ -552,6 +627,7 @@ def edit_sighting(manager):
         pause()
         return
     print("\nPress Enter to keep the existing value.\n")
+    # keep the current values for the prompts and store changes separately
     updates = {}
     fields = {
         "animal_name": selected.animal.name,
@@ -563,18 +639,22 @@ def edit_sighting(manager):
         "notes": selected.notes,
     }
     try:
+        # leave the existing value alone if the user enters nothing
         for field, current in fields.items():
             new_value = input(f"{field.replace('_', ' ').title()} [{current}]: ").strip()
             if new_value:
+                # convert the new coordinates to numbers and check their ranges
                 if field in ("latitude", "longitude"):
                     new_value = float(new_value)
                     if field == "latitude" and not -90 <= new_value <= 90:
                         raise ValueError("Latitude must be between -90 and 90.")
                     if field == "longitude" and not -180 <= new_value <= 180:
                         raise ValueError("Longitude must be between -180 and 180.")
+                # check that the new date is in a valid format
                 elif field == "date":
                     date_type.fromisoformat(new_value)
                 updates[field] = new_value
+        # pass the changed fields to the manager to validate and save them
         if updates:
             manager.edit_sighting(sighting_id, updates)
         else:
@@ -584,6 +664,7 @@ def edit_sighting(manager):
     pause()
 
 
+# ask the user to confirm before deleting the selected sighting
 def delete_sighting(manager):
     clear_screen()
     heading("DELETE WILDLIFE SIGHTING")
@@ -599,6 +680,7 @@ def delete_sighting(manager):
         print("Sighting not found.")
         pause()
         return
+    # select no by default to prevent accidental deletion
     confirmed = questionary.confirm(f"Delete {selected.animal.name} (#{sighting_id})?", default=False).ask()
     if confirmed:
         manager.delete_sighting(sighting_id)
@@ -607,6 +689,7 @@ def delete_sighting(manager):
     pause()
 
 
+# show the players details and collection totals
 def view_player_profile(player, manager):
     clear_screen()
     heading("PLAYER PROFILE")
@@ -621,7 +704,7 @@ def view_player_profile(player, manager):
 
 
 def explore_menu(observations):
-    # return updated observations; preserve old data on cancellation/failure.
+    # keep the old observations if the user cancels or the api request fails
     while True:
         clear_screen()
         heading("EXPLORE WILDLIFE")
@@ -636,6 +719,7 @@ def explore_menu(observations):
         ])
         if choice is None:
             return observations
+        # let the user choose a location and retrieve observations from the api
         if choice == "retrieve":
             selected_location = choose_location()
             if selected_location is None:
@@ -645,6 +729,7 @@ def explore_menu(observations):
             heading("RETRIEVE OBSERVATIONS")
             print(f"\nSearching for wildlife near {name}...\n")
             new_observations = fetch_observations(latitude, longitude, radius)
+            # only replace the old observations if new ones were retrieved
             if new_observations:
                 observations = new_observations
                 print(f"\nLocation: {name}")
@@ -656,6 +741,7 @@ def explore_menu(observations):
             wildlife_field_guide(observations)
         elif choice == "browse":
             browse_observations(observations)
+        # search the observations already loaded instead of calling the api again
         elif choice == "search":
             clear_screen()
             heading("SEARCH FOR AN ANIMAL")
@@ -666,6 +752,7 @@ def explore_menu(observations):
                 if not animal_name:
                     print("Please enter an animal name.")
                 else:
+                    # count all matching observations before limiting the output
                     count = search_species(observations, animal_name)
                     print(f"\nMatching observations: {count}")
                     shown = 0
@@ -678,11 +765,13 @@ def explore_menu(observations):
                             print(f"Date: {observation.date}")
                             print(f"Location: {observation.location}")
                             shown += 1
+                            # stop after ten matches so the output isnt too long
                             if shown == 10:
                                 break
                     if count > 10:
                         print(f"\nShowing 10 of {count} matching observations.")
             pause()
+        # create an html map using the observations already loaded
         elif choice == "map":
             clear_screen()
             heading("GENERATE WILDLIFE MAP")
@@ -694,6 +783,7 @@ def explore_menu(observations):
             pause()
 
 
+# call the relevant collection function until the user goes back
 def collection_menu(manager, player_manager):
     while True:
         clear_screen()
@@ -718,6 +808,7 @@ def collection_menu(manager, player_manager):
             delete_sighting(manager)
 
 
+# allow the user to view their progress and wildlife statistics
 def progress_menu(manager, player_manager):
     while True:
         clear_screen()
@@ -738,7 +829,9 @@ def progress_menu(manager, player_manager):
             view_wildlife_statistics(player_manager.player, manager.sightings)
 
 
+# start the app and keep showing the main menu until the user exits
 def main():
+    # start with an empty observation list and load saved data through the managers
     observations = []
     manager = WildDexManager()
     player_manager = PlayerManager()
@@ -754,6 +847,7 @@ def main():
             ("Exit WildDex", "exit"),
         ])
         if choice == "explore":
+            # keep the updated observations when returning from the explore menu
             observations = explore_menu(observations)
         elif choice == "collection":
             collection_menu(manager, player_manager)
@@ -765,5 +859,7 @@ def main():
             break
 
 
+# only start the app if this file is run directly
 if __name__ == "__main__":
     main()
+

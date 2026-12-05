@@ -1,15 +1,10 @@
 {
-    "username": "Wildlife Explorer",
-    "level": 5,
-    "xp": 90,
-    "discovered_species": [
-        900001,
-        900002,
-        900003,
-        900004,
-        900005,
-        900006,
-        900007,
-        900008
-    ]
+  "username": "Chase",
+  "level": 2,
+  "xp": 60,
+  "discovered_species": [
+    456,
+    123,
+    789
+  ]
 }
