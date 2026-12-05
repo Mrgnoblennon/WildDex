@@ -8,6 +8,7 @@ from animal import Animal
 from sighting import Sighting
 
 
+# manage the user's saved sightings and keep changes in sync with the json file
 class WildDexManager:
     def __init__(self):
         # store the user's wildlife sightings
@@ -29,6 +30,7 @@ class WildDexManager:
         if not isinstance(sighting.animal, Animal):
             return False
 
+        # make sure both animal names are strings and are not empty
         if not isinstance(sighting.animal.name, str):
             return False
 
@@ -54,9 +56,11 @@ class WildDexManager:
         except (ValueError, TypeError):
             return False
 
+        # reject values such as infinity and nan before checking coordinate ranges
         if not math.isfinite(latitude) or not math.isfinite(longitude):
             return False
 
+        # latitude and longitude must fall within valid geographic ranges
         if not -90 <= latitude <= 90:
             return False
 
@@ -127,6 +131,7 @@ class WildDexManager:
                     print("Invalid updates.")
                     return False
 
+                # reject keys that are not part of the editable sighting details
                 for field in updates:
                     if field not in original:
                         print("Invalid update field.")
@@ -140,6 +145,7 @@ class WildDexManager:
                     elif field == "scientific_name":
                         sighting.animal.scientific_name = value
 
+                    # setattr updates a sighting attribute using the field name as a string
                     else:
                         setattr(sighting, field, value)
 
@@ -153,6 +159,7 @@ class WildDexManager:
                 sighting.animal.name = original["animal_name"]
                 sighting.animal.scientific_name = original["scientific_name"]
 
+                # restore the remaining sighting attributes using the original dictionary
                 for field in (
                     "image", "date", "latitude", "longitude", "notes"
                 ):
@@ -231,9 +238,11 @@ class WildDexManager:
             with open(self.file_path, "r") as file:
                 data = json.load(file)
 
+            # make sure the saved data has the expected structure before rebuilding objects
             if not isinstance(data, list):
                 raise ValueError("Sightings JSON must contain a list.")
 
+            # build a separate list so a failed load does not replace the current collection
             loaded_sightings = []
 
             for item in data:
@@ -253,11 +262,13 @@ class WildDexManager:
                     item["date"],
                     item["latitude"],
                     item["longitude"],
+                    # use an empty string if the saved sighting has no notes key
                     item.get("notes", "")
                 )
 
                 loaded_sightings.append(sighting)
 
+            # only replace the current collection once all saved objects have been recreated
             self.sightings = loaded_sightings
             print(f"Loaded {len(self.sightings)} saved sightings.")
 
