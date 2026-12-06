@@ -881,7 +881,7 @@ def explore_menu(observations, manager, player_manager):
                     note("Cached observations unavailable. Previous results kept.")
                 pause()
         elif choice == "map":
-            generate_map(observations, getattr(observations[0], "selected_location", "Unknown") if observations else "None selected")
+            generate_map(observations, getattr(observations[0], "selected_location", "Unknown") if observations else "None selected", sightings=manager.sightings)
             pause()
         elif choice == "guide":
             wildlife_field_guide(observations, manager, player_manager)
