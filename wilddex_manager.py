@@ -10,12 +10,15 @@ from sighting import Sighting
 
 # manage the user's saved sightings and keep changes in sync with the json file
 class WildDexManager:
-    def __init__(self):
+    def __init__(self, file_path=None):
         # store the user's wildlife sightings
         self.sightings = []
 
         # json file in the wilddex project folder
         self.file_path = Path(__file__).resolve().parent / "sightings.json"
+        # use the selected save slot when a path is provided
+        if file_path is not None:
+            self.file_path = Path(file_path)
 
         # load previously saved sightings
         self.load_sightings()
