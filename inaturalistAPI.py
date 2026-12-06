@@ -199,7 +199,7 @@ def open_map(output_file):
         print("Open the map url manually in your browser.")
 
 
-def generate_map(observations, location="Wildlife observations", personal=False, sightings=None, player_sightings=None, owner=None):
+def generate_map(observations, location="Wildlife observations", personal=False, sightings=None, player_sightings=None, owner=None, active_slot=None):
     # skip records without valid coordinates
     records = []
     # combine observations and personal sightings without changing either saved list
@@ -248,6 +248,9 @@ def generate_map(observations, location="Wildlife observations", personal=False,
         layer_name = group
         if is_personal and (not personal or player_sightings):
             layer_name = f"Slot {number} - {escape(str(username))}" if number is not None else "Personal sightings"
+        # identify the currently selected players layer
+        if number is not None and number == active_slot:
+            layer_name += " (You)"
         if layer_name not in clusters:
             layer = folium.FeatureGroup(name=layer_name).add_to(wildlife_map)
             clusters[layer_name] = MarkerCluster().add_to(layer)
@@ -298,6 +301,8 @@ def generate_map(observations, location="Wildlife observations", personal=False,
     if len(points) > 1:
         wildlife_map.fit_bounds(points, max_zoom=14)
     title = "Player sightings" if personal else "Wildlife observations"
+    if personal and owner:
+        title += f" — {escape(str(owner))} (Slot {active_slot})"
     source = "Shared collection" if personal else ("Downloaded data" if getattr(first, "offline", False) else "Live API data")
     if not personal and (sightings or player_sightings):
         source += " + personal sightings"
@@ -333,7 +338,8 @@ def generate_map(observations, location="Wildlife observations", personal=False,
         legend += "<hr><b>Player stars</b><br>"
         for number, username, saved in player_sightings:
             colour = {1: "#38aadd", 2: "#f69730", 3: "#c54bad"}[number]
-            legend += f'<span style="color:{colour}">&#9733;</span> Slot {number} - {escape(str(username))}<br>'
+            label = " (You)" if number == active_slot else ""
+            legend += f'<span style="color:{colour}">&#9733;</span> Slot {number} - {escape(str(username))}{label}<br>'
     legend += '<small>Numbered circles group nearby records.</small></div>'
     wildlife_map.get_root().html.add_child(folium.Element(legend))
 
