@@ -12,6 +12,7 @@ from wilddex_manager import WildDexManager
 from player_manager import PlayerManager
 from locations import LOCATIONS
 from inaturalistAPI import fetch_observations, search_species, find_animals
+from wildlife_cache import cache_observations, cached_locations, load_observations, search_cached_animals
 from conservation import get_conservation_status
 from species_info import display_species_info
 
@@ -374,7 +375,12 @@ def view_field_guide_species(observations, manager, player_manager):
 
         section("Conservation information")
         # use the animal id to retrieve its conservation information
-        listings = get_conservation_status(animal.id)
+        offline = getattr(observations[0], "offline", False)
+        listings = []
+        if not offline:
+            listings = get_conservation_status(animal.id)
+        else:
+            note("Offline data: live conservation information requires internet access.")
         if not listings:
             detail("Conservation listing", "Not available")
             note("This does not mean the species is safe.")
@@ -417,7 +423,10 @@ def view_field_guide_species(observations, manager, player_manager):
             add_sighting(manager, player_manager, animal)
         elif selected == "information":
             clear_screen()
-            display_species_info(animal)
+            if offline:
+                note("Additional species information requires internet access.")
+            else:
+                display_species_info(animal)
             pause()
 
 
@@ -575,9 +584,18 @@ def add_sighting(manager, player_manager, animal=None):
         search = input("  Animal name: ").strip()
         if not search:
             return
-        animals = find_animals(search)
+        # let players search downloaded wildlife without waiting for an api request
+        source = select_menu("Choose search source", [("Online species search", "online"), ("Offline species search", "offline"), ("Back", None)])
+        if source is None:
+            return
+        animals = []
+        if source == "online":
+            animals = find_animals(search)
         if not animals:
-            note("No matching animals found.")
+            note("Searching downloaded wildlife and saved sightings.")
+            animals = search_cached_animals(search, manager.sightings)
+        if not animals:
+            note("No matching animals found. Download wildlife data online first.")
             pause()
             return
         options = []
@@ -767,6 +785,7 @@ def explore_menu(observations, manager, player_manager):
         print(f"\nObservations currently loaded: {len(observations)}\n")
         choice = select_menu("Explore", [
             ("Choose Location & Retrieve Observations", "retrieve"),
+            ("Explore Downloaded Locations (Offline)", "offline"),
             ("Wildlife Field Guide", "guide"),
             ("Browse Observations", "browse"),
             ("Search for an Animal", "search"),
@@ -784,6 +803,14 @@ def explore_menu(observations, manager, player_manager):
             heading("RETRIEVE OBSERVATIONS")
             print(f"\nSearching for wildlife near {name}...\n")
             new_observations = fetch_observations(latitude, longitude, radius)
+            # save successful downloads for later offline use
+            if new_observations:
+                if cache_observations(name, new_observations):
+                    note("Wildlife data saved for offline use.")
+            else:
+                new_observations, downloaded = load_observations(name)
+                if new_observations:
+                    note(f"Using cached observations downloaded on {downloaded}.")
             # only replace the old observations if new ones were retrieved
             if new_observations:
                 observations = new_observations
@@ -792,6 +819,26 @@ def explore_menu(observations, manager, player_manager):
             else:
                 print("\nNo observations retrieved. Previous results kept.")
             pause()
+        elif choice == "offline":
+            # open a downloaded location without contacting the api
+            options = []
+            for name in cached_locations():
+                options.append((name, name))
+            if not options:
+                note("No downloaded locations. Retrieve observations online first.")
+                pause()
+                continue
+            options.append(("Back", None))
+            name = select_menu("Choose a downloaded location", options)
+            if name is not None:
+                cached, downloaded = load_observations(name)
+                if cached:
+                    observations = cached
+                    note(f"Offline data: {name} (downloaded {downloaded}).")
+                    note("Photos and additional online information require internet access.")
+                else:
+                    note("Cached observations unavailable. Previous results kept.")
+                pause()
         elif choice == "guide":
             wildlife_field_guide(observations, manager, player_manager)
         elif choice == "browse":
