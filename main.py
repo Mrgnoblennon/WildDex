@@ -929,7 +929,6 @@ def collection_menu(manager, player_manager):
         choice = select_menu("Collection", [
             ("View My Sightings", "view"),
             ("View Sightings Map", "map"),
-            ("View Other Players Sightings", "shared"),
             ("Add a Sighting", "add"),
             ("Edit Sighting Notes", "edit"),
             ("Back to Main Menu", None),
@@ -938,17 +937,6 @@ def collection_menu(manager, player_manager):
             return
         if choice == "view":
             view_sightings(manager)
-        elif choice == "shared":
-            # view another players collection without editing their save
-            options = []
-            for number, username, sightings in shared_sightings():
-                if slot_folder(number) != manager.file_path.parent:
-                    options.append((f"Slot {number} - {username}", number))
-            options.append(("Back", None))
-            selected = select_menu("Choose a player", options)
-            if selected is not None:
-                other_player, other_manager = load_slot(selected)
-                view_sightings(other_manager)
         elif choice == "map":
             generate_map([], "Shared collection", personal=True, player_sightings=shared_sightings())
             pause()
