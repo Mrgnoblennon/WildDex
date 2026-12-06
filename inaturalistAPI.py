@@ -199,20 +199,27 @@ def open_map(output_file):
         print("Open the map url manually in your browser.")
 
 
-def generate_map(observations, location="Wildlife observations", personal=False):
+def generate_map(observations, location="Wildlife observations", personal=False, sightings=None):
     # skip records without valid coordinates
     records = []
+    # combine observations and personal sightings without changing either saved list
+    entries = []
     for record in observations:
+        entries.append((record, personal))
+    if not personal and sightings:
+        for record in sightings:
+            entries.append((record, True))
+    for record, is_personal in entries:
         if record.latitude is None or record.longitude is None:
             continue
         if math.isfinite(record.latitude) and math.isfinite(record.longitude):
             if -90 <= record.latitude <= 90 and -180 <= record.longitude <= 180:
-                records.append(record)
+                records.append((record, is_personal))
     if not records:
         print("No records with coordinates to display.")
         return
 
-    first = records[0]
+    first = records[0][0]
     wildlife_map = folium.Map(
         location=[first.latitude, first.longitude],
         zoom_start=11,
@@ -224,7 +231,7 @@ def generate_map(observations, location="Wildlife observations", personal=False)
     colours = {"Birds": "blue", "Mammals": "green", "Reptiles": "orange",
                "Amphibians": "darkgreen", "Insects": "purple", "Fish": "cadetblue"}
     points = []
-    for record in records:
+    for record, is_personal in records:
         animal = record.animal
         name = escape(str(animal.name))
         scientific = escape(str(animal.scientific_name))
@@ -232,14 +239,18 @@ def generate_map(observations, location="Wildlife observations", personal=False)
         if group not in colours:
             group = "Other"
         # create a filter layer when the first animal in a group is found
-        if group not in clusters:
-            layer = folium.FeatureGroup(name=group).add_to(wildlife_map)
-            clusters[group] = MarkerCluster().add_to(layer)
+        # keep personal sightings independently selectable on the combined map
+        layer_name = group
+        if is_personal and not personal:
+            layer_name = "Personal sightings"
+        if layer_name not in clusters:
+            layer = folium.FeatureGroup(name=layer_name).add_to(wildlife_map)
+            clusters[layer_name] = MarkerCluster().add_to(layer)
         place = escape(str(record.location or "Unknown"))
         recorded = escape(str(record.date or "Unknown"))
         photo = ""
         # personal sightings only show a photo if one was actually saved
-        if personal:
+        if is_personal:
             image = record.image
             extra = f"<b>Notes</b><br>{escape(str(record.notes or 'None'))}"
         else:
@@ -265,8 +276,8 @@ def generate_map(observations, location="Wildlife observations", personal=False)
             [record.latitude, record.longitude],
             tooltip=name,
             popup=folium.Popup(popup, max_width=290),
-            icon=folium.Icon(color=colours.get(group, "gray"), icon="star" if personal else "leaf", prefix="fa")
-        ).add_to(clusters[group])
+            icon=folium.Icon(color=colours.get(group, "gray"), icon="star" if is_personal else "leaf", prefix="fa")
+        ).add_to(clusters[layer_name])
         points.append([record.latitude, record.longitude])
 
     # let the player show or hide animal groups from the map
@@ -277,6 +288,8 @@ def generate_map(observations, location="Wildlife observations", personal=False)
         wildlife_map.fit_bounds(points, max_zoom=14)
     title = "My wildlife sightings" if personal else "Wildlife observations"
     source = "Personal collection" if personal else ("Downloaded data" if getattr(first, "offline", False) else "Live API data")
+    if not personal and sightings:
+        source += " + personal sightings"
     banner = f"""
     <div style="position:fixed;top:12px;left:50px;z-index:9999;background:#233b30;color:#fff;
     padding:14px 20px;border-radius:12px;box-shadow:0 3px 14px #0003;font-family:Arial;max-width:70%">
