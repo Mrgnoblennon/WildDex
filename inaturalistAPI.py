@@ -4,6 +4,7 @@ import folium
 from folium.plugins import MarkerCluster
 from html import escape
 import math
+import webbrowser
 from pathlib import Path
 
 from animal import Animal
@@ -271,7 +272,7 @@ def generate_map(observations, location="Wildlife observations", personal=False)
     legend += '<small>Numbered circles group nearby records.</small></div>'
     wildlife_map.get_root().html.add_child(folium.Element(legend))
 
-    # save each map separately so the player can open it manually
+    # save each map separately and try opening it in the default browser
     try:
         output_folder = Path(__file__).resolve().parent / "generated"
         output_folder.mkdir(exist_ok=True)
@@ -279,7 +280,8 @@ def generate_map(observations, location="Wildlife observations", personal=False)
         output_file = output_folder / filename
         wildlife_map.save(str(output_file))
         print(f"Map saved to {output_file}")
-        print("Open the saved html file in your browser.")
+        if not webbrowser.open(output_file.as_uri()):
+            print("Open the saved html file manually in your browser.")
     except OSError as error:
         print(f"Unable to save map: {error}")
 
