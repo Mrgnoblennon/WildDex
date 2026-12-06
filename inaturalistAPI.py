@@ -210,7 +210,7 @@ def generate_map(observations, location="Wildlife observations", personal=False,
         for record in sightings:
             entries.append((record, True, None, None))
     # add each players saved sightings with their username and slot number
-    if not personal and player_sightings:
+    if player_sightings:
         for number, username, saved in player_sightings:
             for record in saved:
                 entries.append((record, True, username, number))
@@ -246,7 +246,7 @@ def generate_map(observations, location="Wildlife observations", personal=False,
         # create a filter layer when the first animal in a group is found
         # keep personal sightings independently selectable on the combined map
         layer_name = group
-        if is_personal and not personal:
+        if is_personal and (not personal or player_sightings):
             layer_name = f"Slot {number} - {escape(str(username))}" if number is not None else "Personal sightings"
         if layer_name not in clusters:
             layer = folium.FeatureGroup(name=layer_name).add_to(wildlife_map)
@@ -297,8 +297,8 @@ def generate_map(observations, location="Wildlife observations", personal=False,
     # fit the map around all records instead of only the first one
     if len(points) > 1:
         wildlife_map.fit_bounds(points, max_zoom=14)
-    title = "My wildlife sightings" if personal else "Wildlife observations"
-    source = "Personal collection" if personal else ("Downloaded data" if getattr(first, "offline", False) else "Live API data")
+    title = "Player sightings" if personal else "Wildlife observations"
+    source = "Shared collection" if personal else ("Downloaded data" if getattr(first, "offline", False) else "Live API data")
     if not personal and (sightings or player_sightings):
         source += " + personal sightings"
     banner = f"""
@@ -325,9 +325,11 @@ def generate_map(observations, location="Wildlife observations", personal=False,
                       "Reptiles": "#f69730", "Amphibians": "#547b35",
                       "Insects": "#c54bad", "Fish": "#436978", "Other": "#777777"}
     for group, colour in legend_colours.items():
+        if personal and player_sightings:
+            continue
         legend += f'<span style="color:{colour}">&#9679;</span> {group}<br>'
     # show the player colours separately from the animal group colours
-    if not personal and player_sightings:
+    if player_sightings:
         legend += "<hr><b>Player stars</b><br>"
         for number, username, saved in player_sightings:
             colour = {1: "#38aadd", 2: "#f69730", 3: "#c54bad"}[number]
