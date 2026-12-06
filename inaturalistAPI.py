@@ -236,7 +236,7 @@ def generate_map(observations, location="Wildlife observations", personal=False,
     <style>
     .wd-panel,.leaflet-control-layers,.leaflet-bar {
         background:#26354b!important;color:#fff!important;
-        border:1px solid #172234!important;border-radius:12px!important;
+        border:1px solid #ffffff!important;border-radius:12px!important;
         box-shadow:0 3px 8px #17223455!important;font-family:Arial,sans-serif;
     }
     .wd-panel {padding:12px 16px;box-sizing:border-box}
@@ -245,38 +245,38 @@ def generate_map(observations, location="Wildlife observations", personal=False,
     .wd-heading {font-size:18px;font-weight:900;color:white}
     .wd-muted {font-size:11px;color:#dbe5f4}
     .wd-player {display:flex;align-items:center;gap:10px;margin:8px 0}
-    .wd-level {background:#ffbc36;color:#19221a;border:1px solid #172234;
+    .wd-level {background:#ffbc36;color:#19221a;border:1px solid #ffffff;
         border-radius:9px;padding:5px 10px;text-align:center;font-weight:900}
     .wd-level strong {display:block;font-size:24px;line-height:1}
-    .wd-xp {height:12px;background:#172234;border:1px solid #172234;border-radius:6px;overflow:hidden}
+    .wd-xp {height:12px;background:#172234;border:1px solid #ffffff;border-radius:6px;overflow:hidden}
     .wd-xp span {display:block;height:100%;background:#ffc44d}
     .wd-stat {display:inline-block;background:#394c66;border-radius:6px;padding:4px 8px;margin:3px 3px 0 0;font-weight:bold}
     .leaflet-control-layers {padding:8px!important;min-width:150px}
     .leaflet-control-layers label {display:block;background:#394c66;color:white;
-        padding:5px 8px;margin:3px 0;border:1px solid #172234;border-radius:7px;
+        padding:5px 8px;margin:3px 0;border:1px solid #ffffff;border-radius:7px;
         font-weight:800;cursor:pointer;box-shadow:0 1px 2px #17223455}
     .leaflet-control-layers label:hover {background:#4c6380}
     .leaflet-control-layers input {accent-color:#ffc44d}
-    .leaflet-bar a {background:#394c66!important;color:white!important;border-color:#172234!important}
+    .leaflet-bar a {background:#394c66!important;color:white!important;border-color:#ffffff!important}
     .leaflet-popup-content-wrapper,.leaflet-popup-tip {background:#26354b!important;color:white!important}
-    .leaflet-popup-content-wrapper {border:1px solid #172234;border-radius:12px;box-shadow:0 3px 8px #17223455}
+    .leaflet-popup-content-wrapper {border:1px solid #ffffff;border-radius:12px;box-shadow:0 3px 8px #17223455}
     .leaflet-popup-content {margin:10px!important}
     .leaflet-container a.leaflet-popup-close-button {color:white!important}
     .wd-popup {width:250px;color:#fff;font-family:Arial,sans-serif}
-    .wd-popup img {border:1px solid #172234;box-sizing:border-box}
+    .wd-popup img {border:1px solid #ffffff;box-sizing:border-box}
     .wd-popup-tag {color:#ffd66b;font-size:11px;font-weight:900;letter-spacing:1px;margin-bottom:6px}
     .wd-popup-name {background:#394c66;padding:8px;border-radius:7px;margin:6px 0}
     .wd-popup-name strong {font-size:22px;font-weight:900;font-style:italic;text-transform:uppercase}
     .wd-popup b {color:#ffd66b}
     .wd-marker {background:none;border:none}
-    .wd-pin {width:25px;height:25px;border:1px solid #19221e;border-radius:50% 50% 50% 10%;
+    .wd-pin {width:25px;height:25px;border:1px solid #ffffff;border-radius:50% 50% 50% 10%;
         transform:rotate(-45deg);box-shadow:-1px 2px 3px #0004;display:flex;align-items:center;justify-content:center}
     .wd-pin i {transform:rotate(45deg);color:white;font-size:14px;text-shadow:1px 1px #19221e}
     .marker-cluster {background:transparent!important;border:0!important;box-shadow:none!important}
-    .marker-cluster div {background:#ffd66b!important;border:1px solid #26354b!important;color:#172234!important}
+    .marker-cluster div {background:#ffd66b!important;border:1px solid #ffffff!important;color:#172234!important}
     .wd-cluster {background:transparent!important;border:none!important}
     .wd-cluster span {display:flex;align-items:center;justify-content:center;width:100%;height:100%;
-        box-sizing:border-box;border:1px solid #26354b;border-radius:50%;color:#fff;
+        box-sizing:border-box;border:1px solid #ffffff;border-radius:50%;color:#fff;
         font-size:12px;font-weight:900;text-shadow:0 1px 2px #000;box-shadow:0 2px 4px #0004}
     .wd-hud {width:340px}
     .wd-legend hr {margin:6px 0!important}
