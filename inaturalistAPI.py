@@ -1,6 +1,10 @@
 
 import requests
 import folium
+from folium.plugins import MarkerCluster
+from html import escape
+import webbrowser
+import math
 from pathlib import Path
 
 from animal import Animal
@@ -171,43 +175,96 @@ def search_species(observations, search_name):
 
 
 
-def generate_map(observations):
-    # use the first observation as the starting position of the map
-    first = observations[0]
+def generate_map(observations, location="Wildlife observations", personal=False):
+    # skip records without valid coordinates
+    records = []
+    for record in observations:
+        if record.latitude is None or record.longitude is None:
+            continue
+        if math.isfinite(record.latitude) and math.isfinite(record.longitude):
+            if -90 <= record.latitude <= 90 and -180 <= record.longitude <= 180:
+                records.append(record)
+    if not records:
+        print("No records with coordinates to display.")
+        return
 
+    first = records[0]
     wildlife_map = folium.Map(
         location=[first.latitude, first.longitude],
-        zoom_start=10
+        zoom_start=11,
+        tiles="CartoDB positron",
+        control_scale=True
     )
-
-    # add a marker for each observation
-    for observation in observations:
-        popup = f"<b>{observation.animal.name}</b>"
-
-        # add animal image if available
-        if observation.image_urls:
-            popup += (
-                f'<p><img src="{observation.image_urls[0]}" '
-                f'width="200"></p>'
-            )
-
-        # place a marker at the observation coordinates with a clickable popup
+    # cluster nearby markers so sightings at the same location can be opened
+    cluster = MarkerCluster().add_to(wildlife_map)
+    colours = {"Birds": "blue", "Mammals": "green", "Reptiles": "orange",
+               "Amphibians": "darkgreen", "Insects": "purple", "Fish": "cadetblue"}
+    points = []
+    for record in records:
+        animal = record.animal
+        name = escape(str(animal.name))
+        scientific = escape(str(animal.scientific_name))
+        group = getattr(animal, "group", "Other")
+        place = escape(str(record.location or "Unknown"))
+        recorded = escape(str(record.date or "Unknown"))
+        photo = ""
+        # personal sightings only show a photo if one was actually saved
+        if personal:
+            image = record.image
+            extra = f"<b>Notes</b><br>{escape(str(record.notes or 'None'))}"
+        else:
+            image = record.image_urls[0] if record.image_urls else ""
+            extra = f"<b>Observer</b><br>{escape(str(record.observer or 'Unknown'))}"
+        if image and image.startswith(("https://", "http://")):
+            photo = f'<img src="{escape(image, quote=True)}" style="width:100%;height:150px;object-fit:cover;border-radius:10px" onerror="this.style.display=\'none\'">'
+        else:
+            photo = '<div style="padding:18px;background:#e4ede5;border-radius:10px;text-align:center;color:#45614e">No photograph saved</div>'
+        # use a compact wildlife card with the same green palette as the terminal
+        popup = f"""
+        <div style="font-family:Arial,sans-serif;width:250px;color:#233b30">
+          {photo}
+          <div style="font-size:11px;color:#52755c;margin-top:10px;text-transform:uppercase">{escape(str(group))}</div>
+          <div style="font-size:20px;font-weight:bold;margin:4px 0">{name}</div>
+          <div style="font-style:italic;color:#607367">{scientific}</div>
+          <hr style="border:0;border-top:1px solid #dce7dd">
+          <div style="line-height:1.5"><b>Location</b><br>{place}<br>
+          <b>Date</b><br>{recorded}<br>{extra}<br>
+          <b>Coordinates</b><br>{record.latitude:.5f}, {record.longitude:.5f}</div>
+        </div>"""
         folium.Marker(
-            location=[
-                observation.latitude,
-                observation.longitude
-            ],
-            popup=folium.Popup(popup, max_width=250)
-        ).add_to(wildlife_map)
+            [record.latitude, record.longitude],
+            tooltip=name,
+            popup=folium.Popup(popup, max_width=290),
+            icon=folium.Icon(color=colours.get(group, "gray"), icon="leaf", prefix="fa")
+        ).add_to(cluster)
+        points.append([record.latitude, record.longitude])
 
-    # save map as html
-    output_folder = Path(__file__).resolve().parent / "generated"
-    # create the output folder if it does not already exist
-    output_folder.mkdir(exist_ok=True)
+    # fit the map around all records instead of only the first one
+    if len(points) > 1:
+        wildlife_map.fit_bounds(points, max_zoom=14)
+    title = "My wildlife sightings" if personal else "Wildlife observations"
+    source = "Personal collection" if personal else ("Downloaded data" if getattr(first, "offline", False) else "Live API data")
+    banner = f"""
+    <div style="position:fixed;top:12px;left:50px;z-index:9999;background:#233b30;color:#fff;
+    padding:14px 20px;border-radius:12px;box-shadow:0 3px 14px #0003;font-family:Arial;max-width:70%">
+    <div style="font-size:11px;letter-spacing:2px;color:#a4d6b0">WILDDEX</div>
+    <div style="font-size:20px;font-weight:bold">{title}</div>
+    <div style="font-size:13px;margin-top:5px">{escape(str(location))} · {len(records)} records · {source}</div>
+    <div style="font-size:11px;margin-top:5px;color:#c8ded0">Click a marker to explore · Map tiles and photos require internet</div>
+    </div>"""
+    wildlife_map.get_root().html.add_child(folium.Element(banner))
 
-    output_file = output_folder / "wilddex_map.html"
-    wildlife_map.save(str(output_file))
-    print("WildDex map generated successfully!")
+    # save each map separately and open it in the default browser
+    try:
+        output_folder = Path(__file__).resolve().parent / "generated"
+        output_folder.mkdir(exist_ok=True)
+        filename = "my_sightings_map.html" if personal else "wilddex_map.html"
+        output_file = output_folder / filename
+        wildlife_map.save(str(output_file))
+        print(f"Map saved to {output_file}")
+        webbrowser.open(output_file.as_uri())
+    except OSError as error:
+        print(f"Unable to save or open map: {error}")
 
 
 def main():
