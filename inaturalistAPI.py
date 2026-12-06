@@ -344,7 +344,7 @@ def generate_map(observations, location="Wildlife observations", personal=False,
         pin_colours = {"blue":"#38aadd", "green":"#72af26", "orange":"#f69730",
                        "darkgreen":"#547b35", "purple":"#c54bad", "cadetblue":"#436978", "gray":"#777777"}
         symbol = "star" if is_personal else "leaf"
-        pin = f\'<div class="wd-pin" style="background:{pin_colours[marker_colour]}"><i class="fa fa-{symbol}"></i></div>\'
+        pin = f'<div class="wd-pin" style="background:{pin_colours[marker_colour]}"><i class="fa fa-{symbol}"></i></div>'
         folium.Marker(
             [record.latitude, record.longitude],
             tooltip=name,
