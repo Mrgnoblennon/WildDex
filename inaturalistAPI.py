@@ -102,6 +102,8 @@ def fetch_observations(latitude=-31.9965, longitude=115.5404, radius=7):
 
     except (requests.exceptions.RequestException, ValueError, KeyError, TypeError, IndexError) as error:
         print(f"Connection or API data error: {error}")
+        # discard incomplete downloads so they cannot replace a valid cache
+        observations = []
 
     else:
         print("Connection successful!")
