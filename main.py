@@ -11,7 +11,7 @@ from animal import Animal
 from sighting import Sighting
 from wilddex_manager import WildDexManager
 from player_manager import PlayerManager
-from save_slots import slot_folder, migrate_legacy, load_slot, shared_sightings
+from save_slots import slot_folder, seed_demo_players, load_slot, shared_sightings
 from locations import LOCATIONS
 from inaturalistAPI import fetch_observations, search_species, find_animals, generate_map
 from wildlife_cache import cache_observations, cached_locations, load_observations, search_cached_animals
@@ -928,7 +928,7 @@ def collection_menu(manager, player_manager):
         detail("Saved sightings", len(manager.sightings))
         choice = select_menu("Collection", [
             ("View My Sightings", "view"),
-            ("View My Sightings Map", "map"),
+            ("View Sightings Map", "map"),
             ("View Other Players Sightings", "shared"),
             ("Add a Sighting", "add"),
             ("Edit Sighting Notes", "edit"),
@@ -950,7 +950,7 @@ def collection_menu(manager, player_manager):
                 other_player, other_manager = load_slot(selected)
                 view_sightings(other_manager)
         elif choice == "map":
-            generate_map(manager.sightings, "My collection", personal=True, owner=player_manager.player.username)
+            generate_map([], "Shared collection", personal=True, player_sightings=shared_sightings())
             pause()
         elif choice == "add":
             add_sighting(manager, player_manager)
@@ -990,11 +990,11 @@ def progress_menu(manager, player_manager):
 
 # start the app and keep showing the main menu until the user exits
 def main():
-    # preserve existing saves and share downloaded observations between players
+    # prepare demo players and share downloaded observations between players
     try:
-        migrate_legacy()
+        seed_demo_players()
     except OSError as error:
-        print(f"Unable to migrate saves: {error}")
+        print(f"Unable to prepare demo saves: {error}")
         return
     observations = []
     while True:
