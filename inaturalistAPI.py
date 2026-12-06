@@ -282,6 +282,18 @@ def generate_map(observations, location="Wildlife observations", personal=False,
     .wd-legend hr {margin:6px 0!important}
     .wd-legend {line-height:1.45!important}
     .leaflet-control-layers-separator {margin:4px 0!important}
+    /* keep the arcade buttons while using light cards against the map */
+    .wd-panel,.leaflet-control-layers,.leaflet-popup-content-wrapper,.leaflet-popup-tip {
+        background:#ffffff!important;color:#26354b!important;
+        border-color:#cbd5e1!important;
+    }
+    .wd-brand {color:#26354b;text-shadow:1px 2px #ffd66b}
+    .wd-heading,.wd-popup {color:#26354b}
+    .wd-muted,.wd-hud small {color:#52647a}
+    .wd-stat {color:white}
+    .wd-popup-tag,.wd-popup b {color:#52647a}
+    .wd-popup-name {color:white}
+    .leaflet-container a.leaflet-popup-close-button {color:#26354b!important}
     @media(max-width:650px) {
         .wd-hud {max-width:52%!important;padding:8px!important}
         .wd-brand {font-size:19px}
@@ -414,7 +426,7 @@ def generate_map(observations, location="Wildlife observations", personal=False,
     <div class="wd-heading">{title}</div>
     {player_hud}
     <div style="font-size:13px;margin-top:5px">{escape(str(location))} · {len(records)} records · {source}</div>
-    <div style="font-size:11px;margin-top:5px;color:#dbe5f4">Click a marker to explore · Map tiles and photos require internet</div>
+    <div style="font-size:11px;margin-top:5px;color:#52647a">Click a marker to explore · Map tiles and photos require internet</div>
     </div>"""
     wildlife_map.get_root().html.add_child(folium.Element(banner))
 
