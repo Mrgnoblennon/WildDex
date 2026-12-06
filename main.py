@@ -882,7 +882,10 @@ def explore_menu(observations, manager, player_manager):
                     note("Cached observations unavailable. Previous results kept.")
                 pause()
         elif choice == "map":
-            generate_map(observations, getattr(observations[0], "selected_location", "Unknown") if observations else "None selected", player_sightings=shared_sightings())
+            generate_map(observations, getattr(observations[0], "selected_location", "Unknown") if observations else "None selected", player_sightings=shared_sightings(),
+                         owner=player_manager.player.username,
+                         active_slot=int(manager.file_path.parent.name.split("_")[-1]),
+                         player=player_manager.player)
             pause()
         elif choice == "guide":
             wildlife_field_guide(observations, manager, player_manager)
@@ -942,7 +945,8 @@ def collection_menu(manager, player_manager):
             active_slot = int(manager.file_path.parent.name.split("_")[-1])
             generate_map([], "Shared collection", personal=True,
                          player_sightings=shared_sightings(),
-                         owner=player_manager.player.username, active_slot=active_slot)
+                         owner=player_manager.player.username, active_slot=active_slot,
+                         player=player_manager.player)
             pause()
         elif choice == "add":
             add_sighting(manager, player_manager)
