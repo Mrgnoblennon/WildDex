@@ -199,6 +199,11 @@ def open_map(output_file):
         print("Open the map url manually in your browser.")
 
 
+# load map presentation files relative to the project folder
+def read_map_file(filename):
+    return (Path(__file__).resolve().parent / filename).read_text(encoding="utf-8")
+
+
 def generate_map(observations, location="Wildlife observations", personal=False, sightings=None, player_sightings=None, owner=None, active_slot=None, player=None):
     # skip records without valid coordinates
     records = []
@@ -232,88 +237,7 @@ def generate_map(observations, location="Wildlife observations", personal=False,
         control_scale=True
     )
     # style the generated leaflet interface without changing the map tiles
-    styles = """
-    <style>
-    .wd-panel,.leaflet-control-layers,.leaflet-bar {
-        background:#26354b!important;color:#fff!important;
-        border:1px solid #ffffff!important;border-radius:12px!important;
-        box-shadow:0 3px 8px #17223455!important;font-family:Arial,sans-serif;
-    }
-    .wd-panel {padding:12px 16px;box-sizing:border-box}
-    .wd-brand {font-size:26px;font-weight:1000;font-style:italic;color:#a8d978;
-        letter-spacing:1px;text-shadow:2px 3px #172234}
-    .wd-heading {font-size:18px;font-weight:900;color:white}
-    .wd-muted {font-size:11px;color:#dbe5f4}
-    .wd-player {display:flex;align-items:center;gap:10px;margin:8px 0}
-    .wd-level {background:#a8d978;color:#19221a;border:1px solid #ffffff;
-        border-radius:9px;padding:5px 10px;text-align:center;font-weight:900}
-    .wd-level strong {display:block;font-size:24px;line-height:1}
-    .wd-xp {height:12px;background:#172234;border:1px solid #ffffff;border-radius:6px;overflow:hidden}
-    .wd-xp span {display:block;height:100%;background:#79bd54}
-    .wd-stat {display:inline-block;background:#394c66;border-radius:6px;padding:4px 8px;margin:3px 3px 0 0;font-weight:bold}
-    .leaflet-control-layers {padding:8px!important;min-width:150px}
-    .leaflet-control-layers label {display:block;background:#394c66;color:white;
-        padding:5px 8px;margin:3px 0;border:1px solid #ffffff;border-radius:7px;
-        font-weight:800;cursor:pointer;box-shadow:0 1px 2px #17223455}
-    .leaflet-control-layers label:hover {background:#4c6380}
-    .leaflet-control-layers input {accent-color:#79bd54}
-    .leaflet-bar a {background:#394c66!important;color:white!important;border-color:#ffffff!important}
-    .leaflet-popup-content-wrapper,.leaflet-popup-tip {background:#26354b!important;color:white!important}
-    .leaflet-popup-content-wrapper {border:1px solid #ffffff;border-radius:12px;box-shadow:0 3px 8px #17223455}
-    .leaflet-popup-content {margin:10px!important}
-    .leaflet-container a.leaflet-popup-close-button {color:white!important}
-    .wd-popup {width:250px;color:#fff;font-family:Arial,sans-serif}
-    .wd-popup img {border:1px solid #ffffff;box-sizing:border-box}
-    .wd-popup-tag {color:#a8d978;font-size:11px;font-weight:900;letter-spacing:1px;margin-bottom:6px}
-    .wd-popup-name {background:#394c66;padding:8px;border-radius:7px;margin:6px 0}
-    .wd-popup-name strong {font-size:22px;font-weight:900;font-style:italic;text-transform:uppercase}
-    .wd-popup b {color:#a8d978}
-    .wd-marker {background:none;border:none}
-    .wd-pin {width:25px;height:25px;border:1px solid #ffffff;border-radius:50% 50% 50% 10%;
-        transform:rotate(-45deg);box-shadow:-1px 2px 3px #0004;display:flex;align-items:center;justify-content:center}
-    .wd-pin i {transform:rotate(45deg);color:white;font-size:14px;text-shadow:1px 1px #19221e}
-    .marker-cluster {background:transparent!important;border:0!important;box-shadow:none!important}
-    .marker-cluster div {background:#a8d978!important;border:1px solid #ffffff!important;color:#172234!important}
-    .wd-cluster {background:transparent!important;border:none!important}
-    .wd-cluster span {display:flex;align-items:center;justify-content:center;width:100%;height:100%;
-        box-sizing:border-box;border:1px solid #ffffff;border-radius:50%;color:#fff;
-        font-size:12px;font-weight:900;text-shadow:0 1px 2px #000;box-shadow:0 2px 4px #0004}
-    .wd-hud {width:340px}
-    .wd-legend hr {margin:6px 0!important}
-    .wd-legend {line-height:1.45!important}
-    .leaflet-control-layers-separator {margin:4px 0!important}
-    /* keep the arcade buttons while using light cards against the map */
-    .wd-panel,.leaflet-control-layers,.leaflet-popup-content-wrapper,.leaflet-popup-tip {
-        background:#ffffff!important;color:#26354b!important;
-        border-color:#cbd5e1!important;
-    }
-    .wd-brand {color:#26354b;text-shadow:1px 2px #a8d978}
-    .wd-heading,.wd-popup {color:#26354b}
-    .wd-muted,.wd-hud small {color:#52647a}
-    .wd-stat {color:white}
-    .wd-popup-tag,.wd-popup b {color:#52647a}
-    .wd-popup-name {color:white}
-    .leaflet-container a.leaflet-popup-close-button {color:#26354b!important}
-    /* use pale green controls instead of dark button backgrounds */
-    .wd-stat,.leaflet-control-layers label,.leaflet-bar a,.wd-popup-name {
-        background:#e4f1d9!important;color:#243522!important;
-        border-color:#b9d3a8!important;
-    }
-    .leaflet-control-layers label:hover,.leaflet-bar a:hover {background:#cde6ba!important}
-    .wd-xp {background:#e5eadf;border-color:#d1ddc8}
-    .wd-level {border-color:#8cbd69}
-    .wd-notice {background:#edf6e5;color:#31572a;border:1px solid #b9d3a8;
-        border-radius:7px;padding:8px;margin-top:8px;font-size:12px;font-weight:bold}
-    .leaflet-control-layers-base,.leaflet-control-layers-separator {display:none}
-    @media(max-width:650px) {
-        .wd-hud {max-width:52%!important;padding:8px!important}
-        .wd-brand {font-size:19px}
-        .wd-heading {font-size:14px}
-        .wd-legend {max-height:25vh;overflow:auto;font-size:11px!important}
-        .leaflet-control-layers {min-width:100px;font-size:11px}
-    }
-    </style>
-    """
+    styles = "<style>" + read_map_file("static/css/map.css") + "</style>"
     wildlife_map.get_root().header.add_child(folium.Element(styles))
 
     # keep a separate cluster for each animal group so it can be filtered
@@ -345,17 +269,7 @@ def generate_map(observations, location="Wildlife observations", personal=False,
             if number is not None:
                 token_colour = {1:"#38aadd", 2:"#f69730", 3:"#c54bad"}[number]
             # keep clusters compact and separate nearby markers when zoomed in
-            cluster_icon = """
-            function(cluster) {
-                var count = cluster.getChildCount();
-                var size = count < 10 ? 24 : (count < 50 ? 29 : 34);
-                return L.divIcon({
-                    html: '<span style="background:COLOUR">' + count + '</span>',
-                    className: 'wd-cluster',
-                    iconSize: [size, size]
-                });
-            }
-            """.replace("COLOUR", token_colour)
+            cluster_icon = read_map_file("static/js/map.js").replace("COLOUR", token_colour)
             clusters[layer_name] = MarkerCluster(
                 icon_create_function=cluster_icon,
                 max_cluster_radius=60,
@@ -379,17 +293,12 @@ def generate_map(observations, location="Wildlife observations", personal=False,
         else:
             photo = '<div style="padding:18px;background:#e4ede5;border-radius:10px;text-align:center;color:#45614e">No photograph saved</div>'
         # present each wildlife record as an arcade discovery card
-        popup = f"""
-        <div class="wd-popup">
-          <div class="wd-popup-tag">{"★ PERSONAL SIGHTING" if is_personal else "WILDLIFE OBSERVATION"}</div>
-          {photo}
-          <div class="wd-popup-name"><small>{escape(str(group))}</small><br>
-          <strong>{name}</strong><br><em>{scientific}</em></div>
-          <hr style="border:0;border-top:1px solid #dce7dd">
-          <div style="line-height:1.5"><b>Location</b><br>{place}<br>
-          <b>Date</b><br>{recorded}<br>{extra}<br>
-          <b>Coordinates</b><br>{record.latitude:.5f}, {record.longitude:.5f}</div>
-        </div>"""
+        popup = read_map_file("templates/map_popup.html").format(
+            tag="★ PERSONAL SIGHTING" if is_personal else "WILDLIFE OBSERVATION",
+            photo=photo, group=escape(str(group)), name=name, scientific=scientific,
+            place=place, recorded=recorded, extra=extra,
+            latitude=record.latitude, longitude=record.longitude
+        )
         # use a different star colour for each player on the shared map
         marker_colour = colours.get(group, "gray")
         if number is not None:
@@ -427,10 +336,11 @@ def generate_map(observations, location="Wildlife observations", personal=False,
             if number == active_slot:
                 own_count = len(saved)
         xp = max(0, min(100, player.xp))
-        player_hud = f"""<div class="wd-player"><div class="wd-level"><strong>{player.level}</strong>LEVEL</div>
-        <div style="flex:1"><b>{escape(str(player.username))}</b><br><small>{escape(player.get_rank())}</small>
-        <div class="wd-xp"><span style="width:{xp}%"></span></div><small>{player.xp}/100 XP</small></div></div>
-        <span class="wd-stat">{own_count} sightings</span><span class="wd-stat">{len(player.discovered_species)} discoveries</span>"""
+        player_hud = read_map_file("templates/map_player.html").format(
+            level=player.level, username=escape(str(player.username)),
+            rank=escape(player.get_rank()), xp=xp, actual_xp=player.xp,
+            own_count=own_count, discoveries=len(player.discovered_species)
+        )
     # explain how to load observations when only player sightings are available
     notice = ""
     if not personal and not observations:
@@ -438,25 +348,14 @@ def generate_map(observations, location="Wildlife observations", personal=False,
         source = "Personal sightings only"
         location = "No observation location selected"
         notice = '<div class="wd-notice">No wildlife observations loaded. Return to WildDex → Explore Wildlife and load live or downloaded observations, then generate the map again.</div>'
-    banner = f"""
-    <div class="wd-panel wd-hud" style="position:fixed;top:12px;left:50px;z-index:9999;max-width:45%">
-    <div class="wd-brand">WILDDEX</div>
-    <div class="wd-heading">{title}</div>
-    {player_hud}
-    {notice}
-    <div style="font-size:13px;margin-top:5px">{escape(str(location))} · {len(records)} records · {source}</div>
-    <div style="font-size:11px;margin-top:5px;color:#52647a">Click a marker to explore · Map tiles and photos require internet</div>
-    </div>"""
+    banner = read_map_file("templates/map_hud.html").format(
+        title=title, player_hud=player_hud, notice=notice,
+        location=escape(str(location)), count=len(records), source=source
+    )
     wildlife_map.get_root().html.add_child(folium.Element(banner))
 
     # explain the marker icons and animal group colours
-    legend = """
-    <div class="wd-panel wd-legend" style="position:fixed;bottom:35px;left:12px;z-index:9999;font-size:13px;line-height:1.7">
-      <b>Map legend</b><br>
-      <i class="fa fa-leaf"></i> iNaturalist observation<br>
-      <i class="fa fa-star"></i> Personal sighting<br>
-      <hr style="border:0;border-top:1px solid #dce7dd">
-    """
+    legend = read_map_file("templates/map_legend.html")
     legend_colours = {"Birds": "#38aadd", "Mammals": "#72af26",
                       "Reptiles": "#f69730", "Amphibians": "#547b35",
                       "Insects": "#c54bad", "Fish": "#436978", "Other": "#777777"}
