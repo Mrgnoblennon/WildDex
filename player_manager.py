@@ -7,9 +7,12 @@ from player import Player
 
 # handle loading and saving player progress
 class PlayerManager:
-    def __init__(self):
+    def __init__(self, file_path=None):
         # player data stored in the project folder
         self.file_path = Path(__file__).resolve().parent / "player.json"
+        # use the selected save slot when a path is provided
+        if file_path is not None:
+            self.file_path = Path(file_path)
 
         # load the existing player
         self.player = self.load_player()
