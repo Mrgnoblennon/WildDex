@@ -1,4 +1,6 @@
 from pathlib import Path
+import requests
+from time import sleep
 from datetime import date, timedelta
 from animal import Animal
 from sighting import Sighting
@@ -54,7 +56,31 @@ DEMO_SPECIES = [
 ]
 
 
+def reference_photo(scientific, fallback_id):
+    # find the exact species and an openly licensed reference photograph
+    try:
+        response = requests.get("https://api.inaturalist.org/v1/taxa",
+                                params={"q": scientific, "rank": "species", "is_active": "true"},
+                                timeout=5)
+        response.raise_for_status()
+        for taxon in response.json().get("results", []):
+            if taxon.get("name", "").lower() != scientific.lower():
+                continue
+            photo = taxon.get("default_photo") or {}
+            url = photo.get("medium_url") or photo.get("url") or ""
+            licence = photo.get("license_code")
+            credit = photo.get("attribution") or ""
+            if url.startswith("https://") and licence in ("cc0", "cc-by", "cc-by-sa", "cc-by-nc", "cc-by-nc-sa", "cc-by-nd", "cc-by-nc-nd") and credit:
+                return taxon["id"], url, "Reference photo: " + credit + " | https://www.inaturalist.org/taxa/" + str(taxon["id"])
+            return taxon["id"], "", ""
+    except (requests.RequestException, ValueError, KeyError, TypeError):
+        pass
+    return fallback_id, "", ""
+
+
 def seed_demo_players():
+    # reuse species lookups across both demo collections
+    references = {}
     # leave slot one available and never overwrite an existing save
     for number, username, count in [(2, "Chase", 10), (3, "Brooke", 25)]:
         folder = slot_folder(number)
@@ -64,15 +90,23 @@ def seed_demo_players():
         player_manager, manager = load_slot(number)
         player = player_manager.player
         player.username = username
+        print(f"Preparing reference photos for {username}...")
         for index in range(count):
             # choose different species and locations for each demo collection
             species_index = index if number == 2 else index + 10
             taxon_id, name, scientific, group, location, latitude, longitude, report = DEMO_SPECIES[species_index]
+            if scientific not in references:
+                references[scientific] = reference_photo(scientific, taxon_id)
+                sleep(1)
+            taxon_id, image, credit = references[scientific]
             animal = Animal(taxon_id, name, scientific, "species")
             animal.group = group
             recorded = (date.today() - timedelta(days=count - index)).isoformat()
-            sighting = Sighting(index + 1, animal, "", recorded, latitude,
-                                longitude, "Simulated: " + report, location)
+            notes = "Simulated: " + report
+            if credit:
+                notes += " | " + credit
+            sighting = Sighting(index + 1, animal, image, recorded, latitude,
+                                longitude, notes, location)
             manager.sightings.append(sighting)
             # calculate progress using the same rules as normal sightings
             if animal.id in player.discovered_species:
