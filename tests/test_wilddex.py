@@ -519,6 +519,7 @@ class TestSightingRegistration(unittest.TestCase):
 
         # simulate the location selection, notes and confirmation
         with patch("main.clear_screen"), patch("main.pause"), \
+                patch("main.select_menu", return_value="predefined"), \
                 patch("main.choose_location", return_value=("Rottnest Island", -31.995, 115.54, 7)), \
                 patch("builtins.input", return_value="Test notes"), \
                 patch("main.questionary.confirm") as confirm:
@@ -586,6 +587,35 @@ class TestWildlifeCache(unittest.TestCase):
         sighting = Mock()
         sighting.animal = self.observation.animal
         self.assertEqual(search_cached_animals("quokka", [sighting])[0].id, 1)
+
+
+class TestManualCoordinates(unittest.TestCase):
+
+    def test_manual_sighting_coordinates(self):
+        from main import add_sighting
+        animal = Animal(1, "Quokka", "Setonix brachyurus", "species")
+        manager = Mock()
+        manager.sightings = []
+        manager.add_sighting.return_value = False
+        with patch("main.clear_screen"), patch("main.pause"), \
+                patch("main.select_menu", return_value="manual"), \
+                patch("builtins.input", side_effect=["Rottnest", "-31.99", "115.54", "Notes"]), \
+                patch("main.questionary.confirm") as confirm:
+            confirm.return_value.ask.return_value = True
+            add_sighting(manager, Mock(), animal)
+        saved = manager.add_sighting.call_args[0][0]
+        self.assertEqual(saved.latitude, -31.99)
+        self.assertEqual(saved.longitude, 115.54)
+
+    def test_invalid_manual_coordinates(self):
+        from main import add_sighting
+        manager = Mock()
+        animal = Animal(1, "Quokka", "Setonix brachyurus", "species")
+        with patch("main.clear_screen"), patch("main.pause"), \
+                patch("main.select_menu", return_value="manual"), \
+                patch("builtins.input", side_effect=["Rottnest", "91", "115.54"]):
+            add_sighting(manager, Mock(), animal)
+        manager.add_sighting.assert_not_called()
 
 
 if __name__ == "__main__":
