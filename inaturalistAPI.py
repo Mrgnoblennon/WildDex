@@ -199,22 +199,27 @@ def open_map(output_file):
         print("Open the map url manually in your browser.")
 
 
-def generate_map(observations, location="Wildlife observations", personal=False, sightings=None):
+def generate_map(observations, location="Wildlife observations", personal=False, sightings=None, player_sightings=None, owner=None):
     # skip records without valid coordinates
     records = []
     # combine observations and personal sightings without changing either saved list
     entries = []
     for record in observations:
-        entries.append((record, personal))
+        entries.append((record, personal, owner, None))
     if not personal and sightings:
         for record in sightings:
-            entries.append((record, True))
-    for record, is_personal in entries:
+            entries.append((record, True, None, None))
+    # add each players saved sightings with their username and slot number
+    if not personal and player_sightings:
+        for number, username, saved in player_sightings:
+            for record in saved:
+                entries.append((record, True, username, number))
+    for record, is_personal, username, number in entries:
         if record.latitude is None or record.longitude is None:
             continue
         if math.isfinite(record.latitude) and math.isfinite(record.longitude):
             if -90 <= record.latitude <= 90 and -180 <= record.longitude <= 180:
-                records.append((record, is_personal))
+                records.append((record, is_personal, username, number))
     if not records:
         print("No records with coordinates to display.")
         return
@@ -231,7 +236,7 @@ def generate_map(observations, location="Wildlife observations", personal=False,
     colours = {"Birds": "blue", "Mammals": "green", "Reptiles": "orange",
                "Amphibians": "darkgreen", "Insects": "purple", "Fish": "cadetblue"}
     points = []
-    for record, is_personal in records:
+    for record, is_personal, username, number in records:
         animal = record.animal
         name = escape(str(animal.name))
         scientific = escape(str(animal.scientific_name))
@@ -242,7 +247,7 @@ def generate_map(observations, location="Wildlife observations", personal=False,
         # keep personal sightings independently selectable on the combined map
         layer_name = group
         if is_personal and not personal:
-            layer_name = "Personal sightings"
+            layer_name = f"Slot {number} - {escape(str(username))}" if number is not None else "Personal sightings"
         if layer_name not in clusters:
             layer = folium.FeatureGroup(name=layer_name).add_to(wildlife_map)
             clusters[layer_name] = MarkerCluster().add_to(layer)
@@ -253,6 +258,8 @@ def generate_map(observations, location="Wildlife observations", personal=False,
         if is_personal:
             image = record.image
             extra = f"<b>Notes</b><br>{escape(str(record.notes or 'None'))}"
+            if username:
+                extra = f"<b>Player</b><br>{escape(str(username))}<br>" + extra
         else:
             image = record.image_urls[0] if record.image_urls else ""
             extra = f"<b>Observer</b><br>{escape(str(record.observer or 'Unknown'))}"
@@ -272,11 +279,15 @@ def generate_map(observations, location="Wildlife observations", personal=False,
           <b>Date</b><br>{recorded}<br>{extra}<br>
           <b>Coordinates</b><br>{record.latitude:.5f}, {record.longitude:.5f}</div>
         </div>"""
+        # use a different star colour for each player on the shared map
+        marker_colour = colours.get(group, "gray")
+        if number is not None:
+            marker_colour = {1: "blue", 2: "orange", 3: "purple"}[number]
         folium.Marker(
             [record.latitude, record.longitude],
             tooltip=name,
             popup=folium.Popup(popup, max_width=290),
-            icon=folium.Icon(color=colours.get(group, "gray"), icon="star" if is_personal else "leaf", prefix="fa")
+            icon=folium.Icon(color=marker_colour, icon="star" if is_personal else "leaf", prefix="fa")
         ).add_to(clusters[layer_name])
         points.append([record.latitude, record.longitude])
 
@@ -288,7 +299,7 @@ def generate_map(observations, location="Wildlife observations", personal=False,
         wildlife_map.fit_bounds(points, max_zoom=14)
     title = "My wildlife sightings" if personal else "Wildlife observations"
     source = "Personal collection" if personal else ("Downloaded data" if getattr(first, "offline", False) else "Live API data")
-    if not personal and sightings:
+    if not personal and (sightings or player_sightings):
         source += " + personal sightings"
     banner = f"""
     <div style="position:fixed;top:12px;left:50px;z-index:9999;background:#233b30;color:#fff;
@@ -315,6 +326,12 @@ def generate_map(observations, location="Wildlife observations", personal=False,
                       "Insects": "#c54bad", "Fish": "#436978", "Other": "#777777"}
     for group, colour in legend_colours.items():
         legend += f'<span style="color:{colour}">&#9679;</span> {group}<br>'
+    # show the player colours separately from the animal group colours
+    if not personal and player_sightings:
+        legend += "<hr><b>Player stars</b><br>"
+        for number, username, saved in player_sightings:
+            colour = {1: "#38aadd", 2: "#f69730", 3: "#c54bad"}[number]
+            legend += f'<span style="color:{colour}">&#9733;</span> Slot {number} - {escape(str(username))}<br>'
     legend += '<small>Numbered circles group nearby records.</small></div>'
     wildlife_map.get_root().html.add_child(folium.Element(legend))
 
