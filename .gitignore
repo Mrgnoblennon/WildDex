@@ -222,3 +222,5 @@ __marimo__/
 generated/
 player.json
 sightings.json
+wildlife_cache.json
+wildlife_cache.json.tmp
