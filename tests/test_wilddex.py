@@ -532,5 +532,61 @@ class TestSightingRegistration(unittest.TestCase):
         self.assertEqual(saved.notes, "Test notes")
 
 
+# test offline storage without touching the players actual cache
+class TestWildlifeCache(unittest.TestCase):
+
+    def setUp(self):
+        from observation import Observation
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.path = Path(self.folder.name) / "wildlife_cache.json"
+        cache_patch = patch("wildlife_cache.CACHE_PATH", self.path)
+        cache_patch.start()
+        self.addCleanup(cache_patch.stop)
+        animal = Animal(1, "Quokka", "Setonix brachyurus", "species")
+        animal.group = "Mammals"
+        self.observation = Observation(animal, "observer", "2026-12-05",
+                                       "Rottnest Island", -31.995, 115.54, [])
+
+    def test_cache_round_trip(self):
+        from wildlife_cache import cache_observations, load_observations
+        self.assertTrue(cache_observations("Rottnest Island", [self.observation]))
+        observations, downloaded = load_observations("Rottnest Island")
+        self.assertEqual(len(observations), 1)
+        self.assertEqual(observations[0].animal.name, "Quokka")
+        self.assertEqual(observations[0].animal.group, "Mammals")
+        self.assertEqual(observations[0].latitude, -31.995)
+        self.assertTrue(observations[0].offline)
+
+    def test_cache_separate_locations(self):
+        from wildlife_cache import cache_observations, cached_locations
+        cache_observations("Rottnest Island", [self.observation])
+        cache_observations("Yanchep", [self.observation])
+        self.assertEqual(cached_locations(), ["Rottnest Island", "Yanchep"])
+
+    def test_offline_species_search(self):
+        from wildlife_cache import cache_observations, search_cached_animals
+        cache_observations("Rottnest Island", [self.observation, self.observation])
+        self.assertEqual(len(search_cached_animals("QUOKKA", [])), 1)
+        self.assertEqual(len(search_cached_animals("brachyurus", [])), 1)
+        self.assertEqual(search_cached_animals("unknown", []), [])
+
+    def test_missing_cache(self):
+        from wildlife_cache import cached_locations, load_observations
+        self.assertEqual(cached_locations(), [])
+        self.assertEqual(load_observations("Rottnest Island")[0], [])
+
+    def test_corrupted_cache(self):
+        from wildlife_cache import cached_locations
+        self.path.write_text("{broken json")
+        self.assertEqual(cached_locations(), [])
+
+    def test_offline_search_saved_sightings(self):
+        from wildlife_cache import search_cached_animals
+        sighting = Mock()
+        sighting.animal = self.observation.animal
+        self.assertEqual(search_cached_animals("quokka", [sighting])[0].id, 1)
+
+
 if __name__ == "__main__":
     unittest.main()
