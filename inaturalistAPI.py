@@ -5,6 +5,9 @@ from folium.plugins import MarkerCluster
 from html import escape
 import math
 import webbrowser
+from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+from functools import partial
+from threading import Thread
 from pathlib import Path
 
 from animal import Animal
@@ -175,6 +178,27 @@ def search_species(observations, search_name):
 
 
 
+# reuse the local map server for every generated map
+map_server = None
+
+
+def open_map(output_file):
+    global map_server
+    # serve only the generated folder and let the operating system choose a free port
+    if map_server is None:
+        handler = partial(SimpleHTTPRequestHandler, directory=str(output_file.parent))
+        map_server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        # run the server in the background so the terminal menu stays usable
+        server_thread = Thread(target=map_server.serve_forever, daemon=True)
+        server_thread.start()
+
+    port = map_server.server_address[1]
+    map_url = f"http://127.0.0.1:{port}/{output_file.name}"
+    print(f"Map available at {map_url}")
+    if not webbrowser.open(map_url):
+        print("Open the map url manually in your browser.")
+
+
 def generate_map(observations, location="Wildlife observations", personal=False):
     # skip records without valid coordinates
     records = []
@@ -280,10 +304,9 @@ def generate_map(observations, location="Wildlife observations", personal=False)
         output_file = output_folder / filename
         wildlife_map.save(str(output_file))
         print(f"Map saved to {output_file}")
-        if not webbrowser.open(output_file.as_uri()):
-            print("Open the saved html file manually in your browser.")
+        open_map(output_file)
     except OSError as error:
-        print(f"Unable to save map: {error}")
+        print(f"Unable to save or serve map: {error}")
 
 
 def main():
