@@ -938,7 +938,11 @@ def collection_menu(manager, player_manager):
         if choice == "view":
             view_sightings(manager)
         elif choice == "map":
-            generate_map([], "Shared collection", personal=True, player_sightings=shared_sightings())
+            # identify the active player by their save folder, even if usernames match
+            active_slot = int(manager.file_path.parent.name.split("_")[-1])
+            generate_map([], "Shared collection", personal=True,
+                         player_sightings=shared_sightings(),
+                         owner=player_manager.player.username, active_slot=active_slot)
             pause()
         elif choice == "add":
             add_sighting(manager, player_manager)
