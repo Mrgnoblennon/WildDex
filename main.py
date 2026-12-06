@@ -1,6 +1,7 @@
 # main terminal interface for wilddex
 import os
 import sys
+import math
 from datetime import date as date_type
 
 import questionary
@@ -11,7 +12,7 @@ from sighting import Sighting
 from wilddex_manager import WildDexManager
 from player_manager import PlayerManager
 from locations import LOCATIONS
-from inaturalistAPI import fetch_observations, search_species, find_animals
+from inaturalistAPI import fetch_observations, search_species, find_animals, generate_map
 from wildlife_cache import cache_observations, cached_locations, load_observations, search_cached_animals
 from conservation import get_conservation_status
 from species_info import display_species_info
@@ -607,16 +608,46 @@ def add_sighting(manager, player_manager, animal=None):
             return
     detail("Animal", animal.name)
 
-    # reuse predefined locations instead of asking for the player's gps coordinates
-    selected_location = choose_location(for_sighting=True)
-    if selected_location is None:
+    # allow precise coordinates or the existing predefined locations
+    location_mode = select_menu("Choose sighting location", [
+        ("Select a predefined location", "predefined"),
+        ("Enter coordinates manually", "manual"),
+        ("Back", None),
+    ])
+    if location_mode is None:
         return
-    location, latitude, longitude, radius = selected_location
+    if location_mode == "predefined":
+        selected_location = choose_location(for_sighting=True)
+        if selected_location is None:
+            return
+        location, latitude, longitude, radius = selected_location
+    else:
+        location = input("  Location name: ").strip()
+        if not location:
+            note("Please enter a location name.")
+            pause()
+            return
+        # reject invalid coordinates before creating the sighting
+        try:
+            latitude = float(input("  Latitude: "))
+            longitude = float(input("  Longitude: "))
+            if not math.isfinite(latitude) or not math.isfinite(longitude):
+                raise ValueError
+            if not -90 <= latitude <= 90 or not -180 <= longitude <= 180:
+                raise ValueError
+        except ValueError:
+            note("Invalid coordinates. Latitude must be -90 to 90 and longitude -180 to 180.")
+            pause()
+            return
     clear_screen()
     heading("ADD WILDLIFE SIGHTING")
     detail("Animal", animal.name)
     detail("Location", location)
-    note("(Predefined coordinates are used for demo purposes instead of live GPS.)")
+    detail("Coordinates", f"{latitude}, {longitude}")
+    if location_mode == "predefined":
+        note("(Approximate predefined coordinates, not live GPS.)")
+    else:
+        note("(Manually entered coordinates.)")
     # use todays date automatically so the discovery date cannot be changed
     sighting_date = date_type.today().isoformat()
     detail("Date", sighting_date)
@@ -782,12 +813,18 @@ def explore_menu(observations, manager, player_manager):
     while True:
         clear_screen()
         heading("EXPLORE WILDLIFE")
+        if observations:
+            detail("Selected location", getattr(observations[0], "selected_location", "Unknown"))
+            detail("Data source", "Downloaded (offline)" if getattr(observations[0], "offline", False) else "Live API")
+        else:
+            detail("Selected location", "None selected")
         print(f"\nObservations currently loaded: {len(observations)}\n")
         choice = select_menu("Explore", [
             ("Choose Location & Retrieve Observations", "retrieve"),
             ("Explore Downloaded Locations (Offline)", "offline"),
             ("Wildlife Field Guide", "guide"),
             ("Browse Observations", "browse"),
+            ("Generate Wildlife Map", "map"),
             ("Search for an Animal", "search"),
             ("Back to Main Menu", None),
         ])
@@ -814,6 +851,8 @@ def explore_menu(observations, manager, player_manager):
             # only replace the old observations if new ones were retrieved
             if new_observations:
                 observations = new_observations
+                for observation in observations:
+                    observation.selected_location = name
                 print(f"\nLocation: {name}")
                 print(f"Retrieved {len(observations)} observations.")
             else:
@@ -834,11 +873,16 @@ def explore_menu(observations, manager, player_manager):
                 cached, downloaded = load_observations(name)
                 if cached:
                     observations = cached
+                    for observation in observations:
+                        observation.selected_location = name
                     note(f"Offline data: {name} (downloaded {downloaded}).")
                     note("Photos and additional online information require internet access.")
                 else:
                     note("Cached observations unavailable. Previous results kept.")
                 pause()
+        elif choice == "map":
+            generate_map(observations, getattr(observations[0], "selected_location", "Unknown") if observations else "None selected")
+            pause()
         elif choice == "guide":
             wildlife_field_guide(observations, manager, player_manager)
         elif choice == "browse":
@@ -883,6 +927,7 @@ def collection_menu(manager, player_manager):
         detail("Saved sightings", len(manager.sightings))
         choice = select_menu("Collection", [
             ("View My Sightings", "view"),
+            ("View My Sightings Map", "map"),
             ("Add a Sighting", "add"),
             ("Edit Sighting Notes", "edit"),
             ("Back to Main Menu", None),
@@ -891,6 +936,9 @@ def collection_menu(manager, player_manager):
             return
         if choice == "view":
             view_sightings(manager)
+        elif choice == "map":
+            generate_map(manager.sightings, "My collection", personal=True)
+            pause()
         elif choice == "add":
             add_sighting(manager, player_manager)
         elif choice == "edit":
