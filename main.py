@@ -11,6 +11,7 @@ from animal import Animal
 from sighting import Sighting
 from wilddex_manager import WildDexManager
 from player_manager import PlayerManager
+from save_slots import slot_folder, migrate_legacy, load_slot, shared_sightings
 from locations import LOCATIONS
 from inaturalistAPI import fetch_observations, search_species, find_animals, generate_map
 from wildlife_cache import cache_observations, cached_locations, load_observations, search_cached_animals
@@ -881,7 +882,7 @@ def explore_menu(observations, manager, player_manager):
                     note("Cached observations unavailable. Previous results kept.")
                 pause()
         elif choice == "map":
-            generate_map(observations, getattr(observations[0], "selected_location", "Unknown") if observations else "None selected", sightings=manager.sightings)
+            generate_map(observations, getattr(observations[0], "selected_location", "Unknown") if observations else "None selected", player_sightings=shared_sightings())
             pause()
         elif choice == "guide":
             wildlife_field_guide(observations, manager, player_manager)
@@ -928,6 +929,7 @@ def collection_menu(manager, player_manager):
         choice = select_menu("Collection", [
             ("View My Sightings", "view"),
             ("View My Sightings Map", "map"),
+            ("View Other Players Sightings", "shared"),
             ("Add a Sighting", "add"),
             ("Edit Sighting Notes", "edit"),
             ("Back to Main Menu", None),
@@ -936,8 +938,19 @@ def collection_menu(manager, player_manager):
             return
         if choice == "view":
             view_sightings(manager)
+        elif choice == "shared":
+            # view another players collection without editing their save
+            options = []
+            for number, username, sightings in shared_sightings():
+                if slot_folder(number) != manager.file_path.parent:
+                    options.append((f"Slot {number} - {username}", number))
+            options.append(("Back", None))
+            selected = select_menu("Choose a player", options)
+            if selected is not None:
+                other_player, other_manager = load_slot(selected)
+                view_sightings(other_manager)
         elif choice == "map":
-            generate_map(manager.sightings, "My collection", personal=True)
+            generate_map(manager.sightings, "My collection", personal=True, owner=player_manager.player.username)
             pause()
         elif choice == "add":
             add_sighting(manager, player_manager)
@@ -977,35 +990,74 @@ def progress_menu(manager, player_manager):
 
 # start the app and keep showing the main menu until the user exits
 def main():
-    # start with an empty observation list and load saved data through the managers
+    # preserve existing saves and share downloaded observations between players
+    try:
+        migrate_legacy()
+    except OSError as error:
+        print(f"Unable to migrate saves: {error}")
+        return
     observations = []
-    manager = WildDexManager()
-    player_manager = PlayerManager()
     while True:
         clear_screen()
-        heading("WILDDEX - WILDLIFE DISCOVERY")
-        print(f"\nWelcome, {player_manager.player.username}!")
-        print(f"Level {player_manager.player.level} | {len(manager.sightings)} saved sightings\n")
-        choice = select_menu("What would you like to do?", [
-            ("Explore Wildlife", "explore"),
-            ("My Collection", "collection"),
-            ("My Progress", "progress"),
-            ("Exit WildDex", "exit"),
-        ])
-        if choice == "explore":
-            # keep the updated observations when returning from the explore menu
-            observations = explore_menu(observations, manager, player_manager)
-        elif choice == "collection":
-            collection_menu(manager, player_manager)
-        elif choice == "progress":
-            progress_menu(manager, player_manager)
-        elif choice in ("exit", None):
+        heading("WILDDEX - SELECT PLAYER")
+        options = []
+        for number in range(1, 4):
+            folder = slot_folder(number)
+            if (folder / "player.json").exists():
+                saved_player, saved_manager = load_slot(number)
+                label = f"Slot {number} - {saved_player.player.username} | Level {saved_player.player.level} | {len(saved_manager.sightings)} sightings"
+            else:
+                label = f"Slot {number} - Empty"
+            options.append((label, number))
+        options.append(("Exit WildDex", None))
+        number = select_menu("Select player", options)
+        if number is None:
+            return
+        player_manager, manager = load_slot(number)
+        folder = slot_folder(number)
+        # create a username and save folder for a new player
+        if not (folder / "player.json").exists():
+            username = input("  Choose a username: ").strip()
+            if not username:
+                continue
+            try:
+                folder.mkdir(parents=True, exist_ok=True)
+            except OSError as error:
+                note(str(error))
+                pause()
+                continue
+            player_manager.player.username = username
+            if not player_manager.save_player():
+                pause()
+                continue
+        # run the main menu using only the selected players managers
+        while True:
             clear_screen()
-            print("Thanks for exploring WildDex. Goodbye!")
-            break
-
+            heading("WILDDEX - WILDLIFE DISCOVERY")
+            print(f"\nWelcome, {player_manager.player.username}!")
+            print(f"Level {player_manager.player.level} | {len(manager.sightings)} saved sightings\n")
+            choice = select_menu("What would you like to do?", [
+                ("Explore Wildlife", "explore"),
+                ("My Collection", "collection"),
+                ("My Progress", "progress"),
+                ("Switch Player", "switch"),
+                ("Exit WildDex", "exit"),
+            ])
+            if choice == "explore":
+                # keep the updated observations when returning from the explore menu
+                observations = explore_menu(observations, manager, player_manager)
+            elif choice == "collection":
+                collection_menu(manager, player_manager)
+            elif choice == "progress":
+                progress_menu(manager, player_manager)
+            elif choice == "switch":
+                break
+            elif choice in ("exit", None):
+                clear_screen()
+                print("Thanks for exploring WildDex. Goodbye!")
+                return
+    
 
 # only start the app if this file is run directly
 if __name__ == "__main__":
     main()
-
