@@ -219,8 +219,8 @@ def generate_map(observations, location="Wildlife observations", personal=False)
         tiles="OpenStreetMap",
         control_scale=True
     )
-    # cluster nearby markers so sightings at the same location can be opened
-    cluster = MarkerCluster().add_to(wildlife_map)
+    # keep a separate cluster for each animal group so it can be filtered
+    clusters = {}
     colours = {"Birds": "blue", "Mammals": "green", "Reptiles": "orange",
                "Amphibians": "darkgreen", "Insects": "purple", "Fish": "cadetblue"}
     points = []
@@ -229,6 +229,12 @@ def generate_map(observations, location="Wildlife observations", personal=False)
         name = escape(str(animal.name))
         scientific = escape(str(animal.scientific_name))
         group = getattr(animal, "group", "Other")
+        if group not in colours:
+            group = "Other"
+        # create a filter layer when the first animal in a group is found
+        if group not in clusters:
+            layer = folium.FeatureGroup(name=group).add_to(wildlife_map)
+            clusters[group] = MarkerCluster().add_to(layer)
         place = escape(str(record.location or "Unknown"))
         recorded = escape(str(record.date or "Unknown"))
         photo = ""
@@ -260,8 +266,11 @@ def generate_map(observations, location="Wildlife observations", personal=False)
             tooltip=name,
             popup=folium.Popup(popup, max_width=290),
             icon=folium.Icon(color=colours.get(group, "gray"), icon="star" if personal else "leaf", prefix="fa")
-        ).add_to(cluster)
+        ).add_to(clusters[group])
         points.append([record.latitude, record.longitude])
+
+    # let the player show or hide animal groups from the map
+    folium.LayerControl(position="topright", collapsed=False).add_to(wildlife_map)
 
     # fit the map around all records instead of only the first one
     if len(points) > 1:
