@@ -93,6 +93,9 @@ def load_observations(location):
                 record["observer"], record["date"], record["location"],
                 record["latitude"], record["longitude"], record["image_urls"]
             ))
+        # mark restored observations so the field guide skips live requests
+        for observation in observations:
+            observation.offline = True
         return observations, entry.get("downloaded", "Unknown")
     except (KeyError, TypeError, ValueError, AttributeError) as error:
         print(f"Unable to read cached observations: {error}")
