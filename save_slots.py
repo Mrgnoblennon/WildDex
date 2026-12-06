@@ -16,36 +16,41 @@ def slot_folder(number):
 # simulated records with plausible habitats and approximate locations
 # negative ids distinguish unverified demo taxa from live api records
 DEMO_SPECIES = [
-    (42955, "Quokka", "Setonix brachyurus", "Mammals", "Rottnest Island", -31.995, 115.54, "Feeding beside a walking track"),
-    (7070, "Australian Shelduck", "Tadorna tadornoides", "Birds", "Bibra Lake", -32.095, 115.825, "Pair swimming near reeds"),
-    (-3, "Shingleback", "Tiliqua rugosa", "Reptiles", "Yanchep", -31.55, 115.69, "Basking beside sandy trail"),
-    (-4, "Western Grey Kangaroo", "Macropus fuliginosus", "Mammals", "John Forrest National Park", -31.88, 116.09, "Small mob grazing"),
-    (-5, "Splendid Fairywren", "Malurus splendens", "Birds", "Dryandra Woodland", -32.78, 116.9, "Moving through low scrub"),
-    (-6, "Motorbike Frog", "Litoria moorei", "Amphibians", "Herdsman Lake", -31.92, 115.81, "Calling near water"),
-    (-7, "Australian Painted Lady", "Vanessa kershawi", "Insects", "Kings Park", -31.96, 115.83, "Visiting flowers"),
-    (20504, "Emu", "Dromaius novaehollandiae", "Birds", "Kalbarri", -27.81, 114.45, "Walking through open scrub"),
-    (-9, "Australian Pelican", "Pelecanus conspicillatus", "Birds", "Mandurah", -32.53, 115.72, "Resting near estuary"),
-    (-10, "Bottlenose Dolphin", "Tursiops aduncus", "Mammals", "Monkey Mia", -25.79, 113.72, "Surfacing offshore"),
-    (42983, "Koala", "Phascolarctos cinereus", "Mammals", "Kennett River", -38.67, 143.86, "Resting in eucalyptus"),
-    (42888, "Eastern Grey Kangaroo", "Macropus giganteus", "Mammals", "Grampians", -37.14, 142.52, "Grazing in clearing"),
-    (-13, "Common Wombat", "Vombatus ursinus", "Mammals", "Cradle Mountain", -41.63, 145.95, "Feeding on grass"),
-    (-14, "Short-beaked Echidna", "Tachyglossus aculeatus", "Mammals", "Kangaroo Island", -35.94, 136.74, "Searching leaf litter"),
-    (-15, "Platypus", "Ornithorhynchus anatinus", "Mammals", "Eungella", -21.17, 148.5, "Swimming at creek surface"),
-    (-16, "Laughing Kookaburra", "Dacelo novaeguineae", "Birds", "Blue Mountains", -33.72, 150.31, "Calling from branch"),
-    (-17, "Superb Fairywren", "Malurus cyaneus", "Birds", "Canberra", -35.28, 149.11, "Foraging in shrubs"),
-    (-18, "Rainbow Lorikeet", "Trichoglossus moluccanus", "Birds", "Brisbane", -27.48, 153.03, "Feeding in flowering tree"),
-    (-19, "Sulphur-crested Cockatoo", "Cacatua galerita", "Birds", "Sydney", -33.82, 151.24, "Perched above track"),
-    (-20, "Southern Cassowary", "Casuarius casuarius", "Birds", "Mission Beach", -17.87, 146.08, "Walking near rainforest edge"),
-    (-21, "Eastern Water Dragon", "Intellagama lesueurii", "Reptiles", "Brisbane River", -27.47, 153.04, "Basking on riverbank"),
-    (-22, "Lace Monitor", "Varanus varius", "Reptiles", "Heathcote National Park", -34.12, 150.99, "Climbing tree trunk"),
-    (-23, "Frilled Lizard", "Chlamydosaurus kingii", "Reptiles", "Litchfield National Park", -13.12, 130.78, "Resting on tree"),
-    (-24, "Australian Green Tree Frog", "Litoria caerulea", "Amphibians", "Darwin", -12.43, 130.84, "Calling after rain"),
-    (-25, "Eastern Dwarf Tree Frog", "Litoria fallax", "Amphibians", "Noosa", -26.39, 153.08, "Sitting on reed"),
-    (-26, "Ulysses Butterfly", "Papilio ulysses", "Insects", "Daintree", -16.25, 145.42, "Flying near rainforest canopy"),
-    (-27, "Monarch", "Danaus plexippus", "Insects", "Gold Coast", -28.02, 153.4, "Feeding on flowers"),
-    (-28, "Common Blue-banded Bee", "Amegilla cingulata", "Insects", "Adelaide", -34.92, 138.61, "Visiting garden flowers"),
-    (-29, "Australian Magpie", "Gymnorhina tibicen", "Birds", "Melbourne", -37.83, 144.98, "Foraging on lawn"),
-    (-30, "Little Penguin", "Eudyptula minor", "Birds", "Phillip Island", -38.51, 145.15, "Near coastal burrows"),
+    (-101, "Australian Magpie", "Gymnorhina tibicen", "Birds", "Coolbellup", -32.0815, 115.8065, "Foraging on park lawn"),
+    (-102, "Rainbow Lorikeet", "Trichoglossus moluccanus", "Birds", "Coolbellup", -32.0831, 115.8092, "Feeding in flowering gum"),
+    (-103, "Common Blue-banded Bee", "Amegilla cingulata", "Insects", "Coolbellup", -32.0822, 115.8078, "Visiting flowers"),
+    (7070, "Australian Shelduck", "Tadorna tadornoides", "Birds", "Bibra Lake", -32.0935, 115.824, "Swimming on lake"),
+    (-104, "Motorbike Frog", "Litoria moorei", "Amphibians", "Bibra Lake Reserve", -32.0918, 115.8279, "Calling near reeds"),
+    (-105, "Australian Pelican", "Pelecanus conspicillatus", "Birds", "Bibra Lake", -32.0971, 115.8231, "Swimming in open water"),
+    (-106, "Splendid Fairywren", "Malurus splendens", "Birds", "Bibra Lake Reserve", -32.0964, 115.8291, "Foraging in scrub"),
+    (42955, "Quokka", "Setonix brachyurus", "Mammals", "Rottnest Island – Oliver Hill", -32.0103, 115.5218, "Feeding near track"),
+    (-107, "King's Skink", "Egernia kingii", "Reptiles", "Rottnest Island – Wadjemup Hill", -32.0088, 115.5077, "Basking beside rocks"),
+    (-108, "Osprey", "Pandion haliaetus", "Birds", "Rottnest Island – West End", -32.0245, 115.4519, "Flying above coastal heath"),
+    (-109, "Australian Painted Lady", "Vanessa kershawi", "Insects", "Kings Park", -31.9618, 115.8334, "Visiting flowers"),
+    (-110, "New Holland Honeyeater", "Phylidonyris novaehollandiae", "Birds", "Kings Park", -31.9649, 115.8339, "Feeding on banksia"),
+    (-111, "Western Wattlebird", "Anthochaera lunulata", "Birds", "Kings Park", -31.9589, 115.8346, "Calling from canopy"),
+    (-112, "Shingleback", "Tiliqua rugosa", "Reptiles", "Kings Park", -31.967, 115.8308, "Basking on sandy track"),
+    (-113, "Galah", "Eolophus roseicapilla", "Birds", "Kings Park", -31.9574, 115.8371, "Feeding on grass"),
+    (-114, "Australian Ringneck", "Barnardius zonarius", "Birds", "Kings Park", -31.963, 115.8296, "Perched in gum tree"),
+    (-115, "Western Spinebill", "Acanthorhynchus superciliosus", "Birds", "Kings Park", -31.9657, 115.8355, "Feeding on nectar"),
+    (-116, "Australian Raven", "Corvus coronoides", "Birds", "Kings Park", -31.9604, 115.8375, "Calling from branch"),
+    (-117, "Australian Admiral", "Vanessa itea", "Insects", "Kings Park", -31.9681, 115.8331, "Flying along bush track"),
+    (-118, "Laughing Kookaburra", "Dacelo novaeguineae", "Birds", "Kings Park", -31.9628, 115.8359, "Perched above path"),
+    (-119, "Silver Gull", "Chroicocephalus novaehollandiae", "Birds", "North Fremantle foreshore", -32.0387, 115.7554, "Flying over river"),
+    (-120, "Little Pied Cormorant", "Microcarbo melanoleucos", "Birds", "North Fremantle – Swan River", -32.0391, 115.7573, "Diving for fish"),
+    (-121, "Australian Darter", "Anhinga novaehollandiae", "Birds", "North Fremantle – Swan River", -32.0395, 115.7561, "Swimming near shore"),
+    (-122, "Bottlenose Dolphin", "Tursiops aduncus", "Mammals", "North Fremantle – Swan River", -32.0401, 115.7578, "Surfacing in river"),
+    (-123, "Pied Cormorant", "Phalacrocorax varius", "Birds", "North Fremantle – Swan River", -32.0389, 115.7584, "Fishing in river"),
+    (-124, "Pacific Black Duck", "Anas superciliosa", "Birds", "North Fremantle – Swan River", -32.0384, 115.7578, "Swimming near bank"),
+    (-105, "Australian Pelican", "Pelecanus conspicillatus", "Birds", "North Fremantle – Swan River", -32.0404, 115.7558, "Gliding across river"),
+    (42955, "Quokka", "Setonix brachyurus", "Mammals", "Rottnest Island – Bare Hill", -31.9999, 115.5035, "Resting in shade"),
+    (-107, "King's Skink", "Egernia kingii", "Reptiles", "Rottnest Island – Tree Hill", -32.0198, 115.5305, "Sheltering beside rocks"),
+    (-125, "Australian Fairy Tern", "Sternula nereis", "Birds", "Rottnest Island – Geordie Bay", -31.9898, 115.5225, "Flying over bay"),
+    (-126, "Crested Tern", "Thalasseus bergii", "Birds", "Rottnest Island – Salmon Bay", -32.0212, 115.5164, "Flying over water"),
+    (-127, "White-fronted Chat", "Epthianura albifrons", "Birds", "Rottnest Island – Forbes Hill", -32.0027, 115.5179, "Foraging in low scrub"),
+    (-128, "Australian Sea Lion", "Neophoca cinerea", "Mammals", "Rottnest Island – offshore West End", -32.027, 115.444, "Swimming offshore"),
+    (-129, "Singing Honeyeater", "Gavicalis virescens", "Birds", "Rottnest Island – White Hill", -32.014, 115.489, "Calling from coastal shrubs"),
+    (-130, "Welcome Swallow", "Hirundo neoxena", "Birds", "Rottnest Island – Kingston", -32.008, 115.549, "Flying above open ground"),
 ]
 
 
@@ -61,7 +66,7 @@ def seed_demo_players():
         player.username = username
         for index in range(count):
             # choose different species and locations for each demo collection
-            species_index = index if number == 2 else (index + 5) % len(DEMO_SPECIES)
+            species_index = index if number == 2 else index + 10
             taxon_id, name, scientific, group, location, latitude, longitude, report = DEMO_SPECIES[species_index]
             animal = Animal(taxon_id, name, scientific, "species")
             animal.group = group
