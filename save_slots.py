@@ -1,5 +1,7 @@
 from pathlib import Path
-from shutil import copy2
+from datetime import date, timedelta
+from animal import Animal
+from sighting import Sighting
 from player_manager import PlayerManager
 from wilddex_manager import WildDexManager
 
@@ -11,16 +13,44 @@ def slot_folder(number):
     return ROOT / "saves" / f"player_{number}"
 
 
-def migrate_legacy():
-    # copy old saves into slot one without deleting or overwriting existing data
-    folder = slot_folder(1)
-    if (folder / "player.json").exists() or (folder / "sightings.json").exists():
-        return
-    for name in ("sightings.json", "player.json"):
-        original = ROOT / name
-        if original.exists():
-            folder.mkdir(parents=True, exist_ok=True)
-            copy2(original, folder / name)
+# example species use real taxon ids rather than placeholder ids
+DEMO_SPECIES = [
+    (42955, "Quokka", "Setonix brachyurus", "Mammals", "Rottnest Island", -31.995, 115.54),
+    (42983, "Koala", "Phascolarctos cinereus", "Mammals", "Blue Mountains", -33.72, 150.31),
+    (7070, "Australian Shelduck", "Tadorna tadornoides", "Birds", "Bibra Lake", -32.095, 115.825),
+    (2413, "Laughing Kookaburra", "Dacelo novaeguineae", "Birds", "Kings Park", -31.96, 115.83),
+    (20504, "Emu", "Dromaius novaehollandiae", "Birds", "Yanchep National Park", -31.55, 115.68),
+]
+
+
+def seed_demo_players():
+    # leave slot one available and never overwrite an existing save
+    for number, username, count in [(2, "Chase", 10), (3, "Brooke", 25)]:
+        folder = slot_folder(number)
+        if (folder / "player.json").exists() or (folder / "sightings.json").exists():
+            continue
+        folder.mkdir(parents=True, exist_ok=True)
+        player_manager, manager = load_slot(number)
+        player = player_manager.player
+        player.username = username
+        for index in range(count):
+            # vary the locations slightly for repeat sightings and mark all records as examples
+            taxon_id, name, scientific, group, location, latitude, longitude = DEMO_SPECIES[index % len(DEMO_SPECIES)]
+            animal = Animal(taxon_id, name, scientific, "species")
+            animal.group = group
+            recorded = (date.today() - timedelta(days=count - index)).isoformat()
+            offset = (index // len(DEMO_SPECIES)) * 0.001
+            sighting = Sighting(index + 1, animal, "", recorded, latitude + offset,
+                                longitude + offset, "Demonstration sighting (simulated)", location)
+            manager.sightings.append(sighting)
+            # calculate progress using the same rules as normal sightings
+            if animal.id in player.discovered_species:
+                player.gain_xp(10)
+            else:
+                player.discovered_species.add(animal.id)
+                player.gain_xp(50)
+        if not manager.save_sightings() or not player_manager.save_player():
+            raise OSError("Unable to save demo player")
 
 
 def load_slot(number):
