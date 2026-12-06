@@ -234,7 +234,7 @@ def generate_map(observations, location="Wildlife observations", personal=False)
             [record.latitude, record.longitude],
             tooltip=name,
             popup=folium.Popup(popup, max_width=290),
-            icon=folium.Icon(color=colours.get(group, "gray"), icon="leaf", prefix="fa")
+            icon=folium.Icon(color=colours.get(group, "gray"), icon="star" if personal else "leaf", prefix="fa")
         ).add_to(cluster)
         points.append([record.latitude, record.longitude])
 
@@ -252,6 +252,24 @@ def generate_map(observations, location="Wildlife observations", personal=False)
     <div style="font-size:11px;margin-top:5px;color:#c8ded0">Click a marker to explore · Map tiles and photos require internet</div>
     </div>"""
     wildlife_map.get_root().html.add_child(folium.Element(banner))
+
+    # explain the marker icons and animal group colours
+    legend = """
+    <div style="position:fixed;bottom:35px;left:12px;z-index:9999;background:white;
+    color:#233b30;padding:12px 16px;border-radius:10px;box-shadow:0 3px 14px #0003;
+    font:13px Arial,sans-serif;line-height:1.7">
+      <b>Map legend</b><br>
+      <i class="fa fa-leaf"></i> iNaturalist observation<br>
+      <i class="fa fa-star"></i> Personal sighting<br>
+      <hr style="border:0;border-top:1px solid #dce7dd">
+    """
+    legend_colours = {"Birds": "#38aadd", "Mammals": "#72af26",
+                      "Reptiles": "#f69730", "Amphibians": "#547b35",
+                      "Insects": "#c54bad", "Fish": "#436978", "Other": "#777777"}
+    for group, colour in legend_colours.items():
+        legend += f'<span style="color:{colour}">&#9679;</span> {group}<br>'
+    legend += '<small>Numbered circles group nearby records.</small></div>'
+    wildlife_map.get_root().html.add_child(folium.Element(legend))
 
     # save each map separately so the player can open it manually
     try:
