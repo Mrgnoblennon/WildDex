@@ -253,7 +253,7 @@ def generate_map(observations, location="Wildlife observations", personal=False,
     .wd-stat {display:inline-block;background:#365940;border-radius:6px;padding:4px 8px;margin:3px 3px 0 0;font-weight:bold}
     .leaflet-control-layers {padding:8px!important;min-width:150px}
     .leaflet-control-layers label {display:block;background:#365940;color:white;
-        padding:7px 9px;margin:4px 0;border:2px solid #101c15;border-radius:7px;
+        padding:5px 8px;margin:3px 0;border:2px solid #101c15;border-radius:7px;
         font-weight:800;cursor:pointer;box-shadow:0 2px #101c15}
     .leaflet-control-layers label:hover {background:#497b49}
     .leaflet-control-layers input {accent-color:#b7f34d}
@@ -269,11 +269,17 @@ def generate_map(observations, location="Wildlife observations", personal=False,
     .wd-popup-name strong {font-size:22px;font-weight:900;font-style:italic;text-transform:uppercase}
     .wd-popup b {color:#dfff65}
     .wd-marker {background:none;border:none}
-    .wd-pin {width:32px;height:32px;border:3px solid #19221e;border-radius:50% 50% 50% 10%;
-        transform:rotate(-45deg);box-shadow:-2px 3px 0 #0005;display:flex;align-items:center;justify-content:center}
-    .wd-pin i {transform:rotate(45deg);color:white;font-size:17px;text-shadow:1px 2px #19221e}
-    .marker-cluster {background:#172a20!important;border:2px solid #101c15;box-shadow:0 3px #101c15}
-    .marker-cluster div {background:#dfff65!important;color:#19221a;font-weight:900;border:2px solid #101c15;box-sizing:border-box}
+    .wd-pin {width:25px;height:25px;border:2px solid #19221e;border-radius:50% 50% 50% 10%;
+        transform:rotate(-45deg);box-shadow:-1px 2px 3px #0004;display:flex;align-items:center;justify-content:center}
+    .wd-pin i {transform:rotate(45deg);color:white;font-size:14px;text-shadow:1px 1px #19221e}
+    .wd-cluster {background:transparent!important;border:none!important}
+    .wd-cluster span {display:flex;align-items:center;justify-content:center;width:100%;height:100%;
+        box-sizing:border-box;border:2px solid #203c2c;border-radius:50%;color:#fff;
+        font-size:12px;font-weight:900;text-shadow:0 1px 2px #000;box-shadow:0 2px 4px #0004}
+    .wd-hud {width:340px}
+    .wd-legend hr {margin:6px 0!important}
+    .wd-legend {line-height:1.45!important}
+    .leaflet-control-layers-separator {margin:4px 0!important}
     @media(max-width:650px) {
         .wd-hud {max-width:52%!important;padding:8px!important}
         .wd-brand {font-size:19px}
@@ -307,7 +313,30 @@ def generate_map(observations, location="Wildlife observations", personal=False,
             layer_name += " (You)"
         if layer_name not in clusters:
             layer = folium.FeatureGroup(name=layer_name).add_to(wildlife_map)
-            clusters[layer_name] = MarkerCluster().add_to(layer)
+            # match each cluster token to its player or animal group
+            token_colours = {"Birds":"#38aadd", "Mammals":"#72af26", "Reptiles":"#f69730",
+                             "Amphibians":"#547b35", "Insects":"#c54bad", "Fish":"#436978", "Other":"#777777"}
+            token_colour = token_colours.get(group, "#777777")
+            if number is not None:
+                token_colour = {1:"#38aadd", 2:"#f69730", 3:"#c54bad"}[number]
+            # keep clusters compact and separate nearby markers when zoomed in
+            cluster_icon = """
+            function(cluster) {
+                var count = cluster.getChildCount();
+                var size = count < 10 ? 28 : (count < 50 ? 34 : 40);
+                return L.divIcon({
+                    html: '<span style="background:COLOUR">' + count + '</span>',
+                    className: 'wd-cluster',
+                    iconSize: [size, size]
+                });
+            }
+            """.replace("COLOUR", token_colour)
+            clusters[layer_name] = MarkerCluster(
+                icon_create_function=cluster_icon,
+                max_cluster_radius=45,
+                spiderfy_distance_multiplier=1.5,
+                show_coverage_on_hover=False
+            ).add_to(layer)
         place = escape(str(record.location or "Unknown"))
         recorded = escape(str(record.date or "Unknown"))
         photo = ""
@@ -349,7 +378,7 @@ def generate_map(observations, location="Wildlife observations", personal=False,
             [record.latitude, record.longitude],
             tooltip=name,
             popup=folium.Popup(popup, max_width=290),
-            icon=folium.DivIcon(html=pin, class_name="wd-marker", icon_size=(38, 38), icon_anchor=(18, 36))
+            icon=folium.DivIcon(html=pin, class_name="wd-marker", icon_size=(29, 29), icon_anchor=(14, 27))
         ).add_to(clusters[layer_name])
         points.append([record.latitude, record.longitude])
 
