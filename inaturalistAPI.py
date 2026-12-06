@@ -191,7 +191,7 @@ def generate_map(observations, location="Wildlife observations", personal=False)
     wildlife_map = folium.Map(
         location=[first.latitude, first.longitude],
         zoom_start=11,
-        tiles="CartoDB positron",
+        tiles="OpenStreetMap",
         control_scale=True
     )
     # cluster nearby markers so sightings at the same location can be opened

@@ -1,11 +1,12 @@
 {
     "username": "Chase",
     "level": 3,
-    "xp": 10,
+    "xp": 60,
     "discovered_species": [
+        42983,
         456,
-        123,
         789,
-        42983
+        123,
+        7070
     ]
 }
