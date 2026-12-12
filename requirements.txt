@@ -1,3 +1,4 @@
 questionary
 requests
 folium
+beautifulsoup4
