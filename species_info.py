@@ -90,8 +90,7 @@ def display_species_info(animal):
     print(f"\nSpecies: {animal.name}")
     print(f"Scientific name: {animal.scientific_name}")
 
-    # genus-level taxa and higher ranks are not
-    # necessarily individual species.
+    # genus-level taxa and higher ranks are not necessarily individual species.
     if animal.rank != "species":
         print(
             "\nThis taxon is not identified at species level."
