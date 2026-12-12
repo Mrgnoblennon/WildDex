@@ -1,18 +1,18 @@
-# Retrieve educational species information from Wikipedia
+# retrieve educational species information from wikipedia
 
 import requests
 import textwrap
 from urllib.parse import quote
-from html.parser import HTMLParser
-from html import unescape
+from bs4 import BeautifulSoup
+import re
 
 
 def get_species_info(scientific_name):
-    """Fetch a Wikipedia article using a scientific name."""
-
+    # fetch a wikipedia article using a scientific name.
     if not scientific_name:
         return None
 
+    # replace spaces with underscores and encode the name so it can be used in a url
     page_title = quote(
         scientific_name.strip().replace(" ", "_"),
         safe=""
@@ -36,13 +36,14 @@ def get_species_info(scientific_name):
             timeout=10
         )
 
+        # return no information if wikipedia has no matching page
         if response.status_code == 404:
             return None
 
         response.raise_for_status()
         data = response.json()
 
-        # Avoid displaying disambiguation pages
+        # avoid displaying disambiguation pages
         if data.get("type") != "standard":
             return None
 
@@ -51,12 +52,24 @@ def get_species_info(scientific_name):
         if not summary:
             return None
 
+        # clean each overview paragraph while preserving paragraph breaks
+        paragraphs = []
+        for paragraph in summary.split("\n"):
+            text = clean_article_text(paragraph)
+            if text:
+                paragraphs.append(text)
+        summary = "\n".join(paragraphs)
+        if not summary:
+            return None
+
+        # retrieve the original article link from the nested response dictionaries
         article_url = (
             data.get("content_urls", {})
                 .get("desktop", {})
                 .get("page")
         )
 
+        # return the information needed by the species display
         return {
             "title": data.get("title", scientific_name),
             "description": data.get("description"),
@@ -68,9 +81,16 @@ def get_species_info(scientific_name):
         return None
 
 
-def display_species_info(animal):
-    """Display educational information about a species."""
+# wrap each paragraph separately and leave a gap between paragraphs
+def print_article_paragraphs(text):
+    for paragraph in text.split("\n"):
+        if paragraph.strip():
+            print(textwrap.fill(paragraph, width=76))
+            print()
 
+
+def display_species_info(animal):
+    # display educational information about a species.
     print("\n" + "=" * 48)
     print("  MORE ABOUT THIS SPECIES")
     print("=" * 48)
@@ -78,8 +98,7 @@ def display_species_info(animal):
     print(f"\nSpecies: {animal.name}")
     print(f"Scientific name: {animal.scientific_name}")
 
-    # Genus-level taxa and higher ranks are not
-    # necessarily individual species.
+    # genus-level taxa and higher ranks are not necessarily individual species.
     if animal.rank != "species":
         print(
             "\nThis taxon is not identified at species level."
@@ -106,29 +125,26 @@ def display_species_info(animal):
     print("\nSPECIES OVERVIEW")
     print("-" * 48)
 
-    for paragraph in info["summary"].split("\n"):
-        if paragraph.strip():
-            print(textwrap.fill(paragraph, width=76))
-            print()
+    # display the overview with the original paragraph breaks
+    print_article_paragraphs(info["summary"])
 
 
+    # retrieve the extra habitat and ecology sections separately from the summary
     ecology = get_ecological_info(animal.scientific_name)
 
     print("\nHABITAT AND DISTRIBUTION")
     print("-" * 48)
-    print(textwrap.fill(
+    print_article_paragraphs(
         ecology["habitat"] or
-        "No dedicated habitat or distribution section available.",
-        width=76
-    ))
+        "No dedicated habitat or distribution section available."
+    )
 
     print("\nECOLOGY AND BEHAVIOUR")
     print("-" * 48)
-    print(textwrap.fill(
+    print_article_paragraphs(
         ecology["ecology"] or
-        "No dedicated ecology section available.",
-        width=76
-    ))
+        "No dedicated ecology section available."
+    )
 
     print("\nPopulation trend: Not verified")
     print("Ecological role: Not separately verified")
@@ -147,37 +163,34 @@ def display_species_info(animal):
     )
 
 
-class SectionTextParser(HTMLParser):
-    """Convert a Wikipedia section into readable text."""
+# remove raw web addresses and numbered citations from article text
+def clean_article_text(text):
+    text = re.sub(r"(?:https?://|www\.)[^\s<>]+", "", text)
+    text = re.sub(r"\[\d+\]", "", text)
+    return " ".join(text.split())
 
-    def __init__(self):
-        super().__init__()
-        self.parts = []
-        self.skip = 0
 
-    def handle_starttag(self, tag, attrs):
-        if tag in ("sup", "style", "script"):
-            self.skip += 1
-        elif tag in ("p", "li") and not self.skip:
-            self.parts.append("\n")
+# use beautifulsoup to extract readable paragraphs from wikipedia html
+def extract_section_text(html):
+    soup = BeautifulSoup(html, "html.parser")
 
-    def handle_endtag(self, tag):
-        if tag in ("sup", "style", "script") and self.skip:
-            self.skip -= 1
+    # remove citations, scripts and styling before collecting paragraphs
+    for element in soup.find_all(["sup", "style", "script"]):
+        element.decompose()
 
-    def handle_data(self, data):
-        if not self.skip:
-            self.parts.append(data)
+    paragraphs = []
+    for paragraph in soup.find_all("p"):
+        # keep readable link text but remove raw web addresses
+        text = clean_article_text(paragraph.get_text())
+        if text:
+            paragraphs.append(text)
 
-    def get_text(self):
-        return " ".join(
-            unescape("".join(self.parts)).split()
-        )
+    # preserve paragraph breaks for easier reading in the terminal
+    return "\n".join(paragraphs)
 
 
 def get_ecological_info(scientific_name):
-    """Find relevant habitat and ecology article sections."""
-
+    # start with empty values in case the article has no matching sections
     result = {
         "habitat": None,
         "ecology": None,
@@ -194,6 +207,7 @@ def get_ecological_info(scientific_name):
     }
 
     try:
+        # request the list of article sections before retrieving their contents
         response = requests.get(
             api_url,
             params={
@@ -220,6 +234,7 @@ def get_ecological_info(scientific_name):
             + quote(title.replace(" ", "_"), safe="")
         )
 
+        # group possible section headings by the type of information we want
         keywords = {
             "habitat": (
                 "habitat", "distribution", "range"
@@ -234,12 +249,20 @@ def get_ecological_info(scientific_name):
             heading = section.get("line", "").lower()
 
             for category, terms in keywords.items():
+                # skip categories that already have a matching section
                 if result[category] is not None:
                     continue
 
-                if not any(term in heading for term in terms):
+                # check whether any of the category keywords appear in the section heading
+                matching_section = False
+                for term in terms:
+                    if term in heading:
+                        matching_section = True
+                        break
+                if not matching_section:
                     continue
 
+                # request the html for the matching section using its index
                 detail = requests.get(
                     api_url,
                     params={
@@ -254,6 +277,7 @@ def get_ecological_info(scientific_name):
                 )
                 detail.raise_for_status()
 
+                # extract the section html from the nested api response
                 html = (
                     detail.json()
                     .get("parse", {})
@@ -261,12 +285,12 @@ def get_ecological_info(scientific_name):
                     .get("*", "")
                 )
 
-                parser = SectionTextParser()
-                parser.feed(html)
-                text = parser.get_text()
+                # extract and clean the article paragraphs
+                text = extract_section_text(html)
 
                 if text:
-                    result[category] = text[:1200]
+                    # store the first matching section for this category
+                    result[category] = text
 
         return result
 

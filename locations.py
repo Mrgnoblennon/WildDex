@@ -1,5 +1,5 @@
 
-# australian wildlife exploration locations
+# group locations by state with each tuple containing latitude, longitude and search radius in km
 LOCATIONS = {
     "Western Australia": {
         "Rottnest Island": (-31.9965, 115.5404, 7),
@@ -44,7 +44,9 @@ LOCATIONS = {
 }
 
 
+# numbered location selection menu that returns the chosen location and coordinates
 def choose_location():
+    # convert the dictionary keys to a list so the user can select by number
     states = list(LOCATIONS.keys())
 
     print("\n===== SELECT A STATE OR TERRITORY =====")
@@ -57,10 +59,12 @@ def choose_location():
     if choice == "0":
         return None
 
+    # check the input before using it as a list index
     if not choice.isdigit() or not 1 <= int(choice) <= len(states):
         print("Invalid state selection.")
         return None
 
+    # subtract one because menu numbering starts at one but list indexes start at zero
     state = states[int(choice) - 1]
     locations = list(LOCATIONS[state].keys())
 
@@ -78,6 +82,7 @@ def choose_location():
         print("Invalid location selection.")
         return None
 
+    # retrieve the selected location and unpack its coordinate tuple
     name = locations[int(choice) - 1]
     latitude, longitude, radius = LOCATIONS[state][name]
 
