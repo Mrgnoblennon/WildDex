@@ -30,28 +30,37 @@ CORAL = "\033[38;2;225;139;128m"
 RESET = "\033[0m"
 
 # styling for the questionary menus
-MENU_STYLE = Style([
-    ("qmark", "fg:#A4D6B0 bold"),
-    ("question", "fg:#E3C78C bold"),
-    ("pointer", "fg:#A4D6B0 bold"),
-    ("highlighted", "fg:#A4D6B0 bold"),
-    ("selected", "fg:#A4D6B0"),
-    ("answer", "fg:#A4D6B0 bold"),
-    ("separator", "fg:#718C7B"),
-    ("instruction", "fg:#8DA9B8"),
-    ("text", "fg:#E7E9DF"),
-]) if USE_COLOR else None
+if USE_COLOR:
+    MENU_STYLE = Style([
+        ("qmark", "fg:#A4D6B0 bold"),
+        ("question", "fg:#E3C78C bold"),
+        ("pointer", "fg:#A4D6B0 bold"),
+        ("highlighted", "fg:#A4D6B0 bold"),
+        ("selected", "fg:#A4D6B0"),
+        ("answer", "fg:#A4D6B0 bold"),
+        ("separator", "fg:#718C7B"),
+        ("instruction", "fg:#8DA9B8"),
+        ("text", "fg:#E7E9DF"),
+    ])
+else:
+    MENU_STYLE = None
 
 
 # helper functions used throughout the app to keep the interface consistent and avoid repeating code
 # add colour to text then reset it so the next text isnt affected
 def colored(text, color):
-    return f"{color}{text}{RESET}" if USE_COLOR else str(text)
+    if USE_COLOR:
+        return f"{color}{text}{RESET}"
+    else:
+        return str(text)
 
 
 # clear the terminal using the command for the current operating system
 def clear_screen():
-    os.system("cls" if os.name == "nt" else "clear")
+    if os.name == "nt":
+        os.system("cls")
+    else:
+        os.system("clear")
 
 
 # wait for the user to press enter before going back
@@ -102,9 +111,13 @@ def select_menu(title, options):
         # add space between the remaining options
         if index:
             choices.append(Separator(" "))
+        if value is None:
+            choice_value = back_value
+        else:
+            choice_value = value
         choices.append(questionary.Choice(
             title=label,
-            value=back_value if value is None else value,
+            value=choice_value,
         ))
     print()
     result = questionary.select(
@@ -112,7 +125,10 @@ def select_menu(title, options):
         style=MENU_STYLE,
     ).ask()
     # return none if the user cancels or selects back
-    return None if result in (None, back_value) else result
+    if result in (None, back_value):
+        return None
+    else:
+        return result
 
 
 def choose_location(for_sighting=False):
@@ -816,7 +832,10 @@ def explore_menu(observations, manager, player_manager):
         heading("EXPLORE WILDLIFE")
         if observations:
             detail("Selected location", getattr(observations[0], "selected_location", "Unknown"))
-            detail("Data source", "Downloaded (offline)" if getattr(observations[0], "offline", False) else "Live API")
+            if getattr(observations[0], "offline", False):
+                detail("Data source", "Downloaded (offline)")
+            else:
+                detail("Data source", "Live API")
         else:
             detail("Selected location", "None selected")
         print(f"\nObservations currently loaded: {len(observations)}\n")
@@ -882,7 +901,11 @@ def explore_menu(observations, manager, player_manager):
                     note("Cached observations unavailable. Previous results kept.")
                 pause()
         elif choice == "map":
-            generate_map(observations, getattr(observations[0], "selected_location", "Unknown") if observations else "None selected", player_sightings=shared_sightings(),
+            if observations:
+                selected_location = getattr(observations[0], "selected_location", "Unknown")
+            else:
+                selected_location = "None selected"
+            generate_map(observations, selected_location, player_sightings=shared_sightings(),
                          owner=player_manager.player.username,
                          active_slot=int(manager.file_path.parent.name.split("_")[-1]),
                          player=player_manager.player)
