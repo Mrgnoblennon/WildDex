@@ -81,6 +81,14 @@ def get_species_info(scientific_name):
         return None
 
 
+# wrap each paragraph separately and leave a gap between paragraphs
+def print_article_paragraphs(text):
+    for paragraph in text.split("\n"):
+        if paragraph.strip():
+            print(textwrap.fill(paragraph, width=76))
+            print()
+
+
 def display_species_info(animal):
     # display educational information about a species.
     print("\n" + "=" * 48)
@@ -117,11 +125,8 @@ def display_species_info(animal):
     print("\nSPECIES OVERVIEW")
     print("-" * 48)
 
-    # wrap each paragraph to fit the terminal rather than printing one long line
-    for paragraph in info["summary"].split("\n"):
-        if paragraph.strip():
-            print(textwrap.fill(paragraph, width=76))
-            print()
+    # display the overview with the original paragraph breaks
+    print_article_paragraphs(info["summary"])
 
 
     # retrieve the extra habitat and ecology sections separately from the summary
@@ -129,19 +134,17 @@ def display_species_info(animal):
 
     print("\nHABITAT AND DISTRIBUTION")
     print("-" * 48)
-    print(textwrap.fill(
+    print_article_paragraphs(
         ecology["habitat"] or
-        "No dedicated habitat or distribution section available.",
-        width=76
-    ))
+        "No dedicated habitat or distribution section available."
+    )
 
     print("\nECOLOGY AND BEHAVIOUR")
     print("-" * 48)
-    print(textwrap.fill(
+    print_article_paragraphs(
         ecology["ecology"] or
-        "No dedicated ecology section available.",
-        width=76
-    ))
+        "No dedicated ecology section available."
+    )
 
     print("\nPopulation trend: Not verified")
     print("Ecological role: Not separately verified")
@@ -182,8 +185,8 @@ def extract_section_text(html):
         if text:
             paragraphs.append(text)
 
-    # combine paragraphs for the existing terminal display
-    return " ".join(paragraphs)
+    # preserve paragraph breaks for easier reading in the terminal
+    return "\n".join(paragraphs)
 
 
 def get_ecological_info(scientific_name):
