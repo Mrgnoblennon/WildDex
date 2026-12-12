@@ -109,10 +109,8 @@ class TestWildDexManager(unittest.TestCase):
         self.temp_dir = tempfile.TemporaryDirectory()
         self.file_path = Path(self.temp_dir.name) / "sightings.json"
 
-        # bypass init so the manager does not load the real sightings file
-        self.manager = WildDexManager.__new__(WildDexManager)
-        self.manager.sightings = []
-        self.manager.file_path = self.file_path
+        # create the manager using the temporary sightings file
+        self.manager = WildDexManager(self.file_path)
 
         # create a test animal and sighting
         self.animal = Animal(
@@ -143,11 +141,7 @@ class TestWildDexManager(unittest.TestCase):
         self.manager.add_sighting(self.sighting)
 
         # create another manager using the same test file
-        new_manager = WildDexManager.__new__(WildDexManager)
-        new_manager.sightings = []
-        new_manager.file_path = self.file_path
-
-        new_manager.load_sightings()
+        new_manager = WildDexManager(self.file_path)
 
         self.assertEqual(len(new_manager.sightings), 1)
         self.assertEqual(new_manager.sightings[0].animal.name, "Quokka")
@@ -462,11 +456,8 @@ class TestJSONReliability(unittest.TestCase):
     def test_failed_player_save(self):
         from player_manager import PlayerManager
 
-        manager = PlayerManager.__new__(PlayerManager)
-        manager.player = Player("Explorer")
-
         # invalid destination causes saving to fail
-        manager.file_path = self.folder / "missing" / "player.json"
+        manager = PlayerManager(self.folder / "missing" / "player.json")
 
         result = manager.save_player()
 
@@ -478,10 +469,9 @@ class TestJSONReliability(unittest.TestCase):
         file_path = self.folder / "player.json"
         file_path.write_text("{invalid json")
 
-        manager = PlayerManager.__new__(PlayerManager)
-        manager.file_path = file_path
-
-        player = manager.load_player()
+        # the constructor loads the corrupted file and returns a default player
+        manager = PlayerManager(file_path)
+        player = manager.player
 
         # corrupted data should return a default player
         self.assertEqual(player.username, "Explorer")
@@ -492,11 +482,8 @@ class TestJSONReliability(unittest.TestCase):
         file_path = self.folder / "sightings.json"
         file_path.write_text("{invalid json")
 
-        manager = WildDexManager.__new__(WildDexManager)
-        manager.file_path = file_path
-        manager.sightings = []
-
-        manager.load_sightings()
+        # the constructor attempts to load the corrupted file
+        manager = WildDexManager(file_path)
 
         # corrupted data should not create sightings
         self.assertEqual(manager.sightings, [])
