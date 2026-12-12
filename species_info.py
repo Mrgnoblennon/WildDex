@@ -3,8 +3,8 @@
 import requests
 import textwrap
 from urllib.parse import quote
-from html.parser import HTMLParser
-from html import unescape
+from bs4 import BeautifulSoup
+import re
 
 
 def get_species_info(scientific_name):
@@ -49,6 +49,16 @@ def get_species_info(scientific_name):
 
         summary = data.get("extract")
 
+        if not summary:
+            return None
+
+        # clean each overview paragraph while preserving paragraph breaks
+        paragraphs = []
+        for paragraph in summary.split("\n"):
+            text = clean_article_text(paragraph)
+            if text:
+                paragraphs.append(text)
+        summary = "\n".join(paragraphs)
         if not summary:
             return None
 
@@ -151,37 +161,30 @@ def display_species_info(animal):
     )
 
 
-# use the built in html parser to extract readable text from wikipedia sections
-class SectionTextParser(HTMLParser):
-    def __init__(self):
-        super().__init__()
-        self.parts = []
-        self.in_paragraph = False
-        self.skip = 0
+# remove raw web addresses and numbered citations from article text
+def clean_article_text(text):
+    text = re.sub(r"(?:https?://|www\.)[^\s<>]+", "", text)
+    text = re.sub(r"\[\d+\]", "", text)
+    return " ".join(text.split())
 
-    def handle_starttag(self, tag, attrs):
-        # only collect article paragraphs and ignore citations within them
-        if tag == "p":
-            self.in_paragraph = True
-        elif tag in ("sup", "style", "script"):
-            self.skip += 1
 
-    def handle_endtag(self, tag):
-        # separate paragraphs and stop collecting text outside them
-        if tag == "p":
-            self.in_paragraph = False
-            self.parts.append("\n")
-        elif tag in ("sup", "style", "script") and self.skip:
-            self.skip -= 1
+# use beautifulsoup to extract readable paragraphs from wikipedia html
+def extract_section_text(html):
+    soup = BeautifulSoup(html, "html.parser")
 
-    def handle_data(self, data):
-        # ignore headings, navigation, captions and reference lists outside paragraphs
-        if self.in_paragraph and not self.skip:
-            self.parts.append(data)
+    # remove citations, scripts and styling before collecting paragraphs
+    for element in soup.find_all(["sup", "style", "script"]):
+        element.decompose()
 
-    def get_text(self):
-        # combine the collected text and remove extra whitespace
-        return " ".join(unescape("".join(self.parts)).split())
+    paragraphs = []
+    for paragraph in soup.find_all("p"):
+        # keep readable link text but remove raw web addresses
+        text = clean_article_text(paragraph.get_text())
+        if text:
+            paragraphs.append(text)
+
+    # combine paragraphs for the existing terminal display
+    return " ".join(paragraphs)
 
 
 def get_ecological_info(scientific_name):
@@ -280,13 +283,11 @@ def get_ecological_info(scientific_name):
                     .get("*", "")
                 )
 
-                # feed the html into our parser to get plain text
-                parser = SectionTextParser()
-                parser.feed(html)
-                text = parser.get_text()
+                # extract and clean the article paragraphs
+                text = extract_section_text(html)
 
                 if text:
-                    # limit the amount of text displayed for each category
+                    # store the first matching section for this category
                     result[category] = text
 
         return result
